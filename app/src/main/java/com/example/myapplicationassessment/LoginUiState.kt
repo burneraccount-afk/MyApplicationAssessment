@@ -1,9 +1,16 @@
 package com.example.myapplicationassessment
 
-// LoginUiState.kt
 data class LoginUiState(
-    val email: String = "",
+    val username: String = "",
     val password: String = "",
-    val isLoading: Boolean = false,
-    val errorMessage: String? = null
-)
+    val isPasswordVisible: Boolean = false,
+    val usernameError: String? = null,
+    val errorMessage: String? = null,
+    val isLoading: Boolean = false
+) {
+    val email: String
+        get() = username
+
+    val hasError: Boolean
+        get() = errorMessage != null || usernameError != null
+}

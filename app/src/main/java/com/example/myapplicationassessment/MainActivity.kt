@@ -4,13 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.example.myapplicationassessment.ui.theme.MyApplicationAssessmentTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,10 +20,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MyApplicationAssessmentTheme {
+            val systemInDark = isSystemInDarkTheme()
+            var isDarkTheme by remember { mutableStateOf(systemInDark) }
+
+            MyApplicationAssessmentTheme(darkTheme = isDarkTheme) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
+                    AppNavigation(
+                        isDarkTheme = isDarkTheme,
+                        onToggleDarkTheme = { isDarkTheme = it },
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -31,17 +37,55 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+fun AppNavigation(
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val navController = rememberNavController()
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    MyApplicationAssessmentTheme {
-        Greeting("Android")
+    NavHost(
+        navController = navController,
+        startDestination = NavRoutes.LOGIN,
+        modifier = modifier
+    ) {
+        composable(NavRoutes.LOGIN) {
+            LoginScreen(
+                onLoginSuccess = { role ->
+                    val destination = if (role == "TEACHER") {
+                        NavRoutes.TEACHER_DASHBOARD
+                    } else {
+                        NavRoutes.STUDENT_DASHBOARD
+                    }
+                    navController.navigate(destination) {
+                        popUpTo(NavRoutes.LOGIN) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.STUDENT_DASHBOARD) {
+            StudentDashboardScreen(
+                isDarkTheme = isDarkTheme,
+                onToggleDarkTheme = onToggleDarkTheme,
+                onLogout = {
+                    navController.navigate(NavRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.TEACHER_DASHBOARD) {
+            TeacherDashboardScreen(
+                isDarkTheme = isDarkTheme,
+                onToggleDarkTheme = onToggleDarkTheme,
+                onLogout = {
+                    navController.navigate(NavRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
     }
 }

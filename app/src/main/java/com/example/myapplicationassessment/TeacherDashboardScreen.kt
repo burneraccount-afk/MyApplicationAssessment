@@ -1,0 +1,943 @@
+package com.example.myapplicationassessment
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.myapplicationassessment.model.*
+import com.example.myapplicationassessment.repository.UniversityRepository
+
+enum class TeacherTab(val title: String) {
+    HOME("Home"),
+    LECTURES("Lectures"),
+    ATTENDANCE("Attendance"),
+    ALERTS("Alerts"),
+    MEETINGS("Meetings")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TeacherDashboardScreen(
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
+    onLogout: () -> Unit,
+    teacher: Teacher = UniversityRepository.sampleTeacher
+) {
+    var selectedTab by remember { mutableStateOf(TeacherTab.HOME) }
+    var isMenuExpanded by remember { mutableStateOf(false) }
+    var isNotificationsEnabled by remember { mutableStateOf(teacher.notificationsEnabled) }
+
+    var sessionsList by remember { mutableStateOf(UniversityRepository.sampleSessions) }
+    var meetingsList by remember { mutableStateOf(UniversityRepository.sampleMeetings) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = selectedTab.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp
+                        )
+                    )
+                },
+                actions = {
+                    IconButton(onClick = { isMenuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options Menu"
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = isMenuExpanded,
+                        onDismissRequest = { isMenuExpanded = false }
+                    ) {
+                        // Dark Mode Toggle Row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.NightsStay,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 12.dp)
+                                )
+                                Text("Dark Mode")
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Switch(
+                                checked = isDarkTheme,
+                                onCheckedChange = {
+                                    teacher.toggleDarkMode()
+                                    onToggleDarkTheme(it)
+                                }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        // Notifications Toggle Row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 12.dp)
+                                )
+                                Text("Notifications")
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Switch(
+                                checked = isNotificationsEnabled,
+                                onCheckedChange = {
+                                    teacher.toggleNotifications()
+                                    isNotificationsEnabled = it
+                                }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        // Sign Out Option
+                        DropdownMenuItem(
+                            text = { Text("Sign Out") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                isMenuExpanded = false
+                                teacher.signOut()
+                                onLogout()
+                            }
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == TeacherTab.HOME,
+                    onClick = { selectedTab = TeacherTab.HOME },
+                    icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
+                    label = { Text("Home") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == TeacherTab.LECTURES,
+                    onClick = { selectedTab = TeacherTab.LECTURES },
+                    icon = { Icon(Icons.Default.School, contentDescription = "Lectures") },
+                    label = { Text("Lectures") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == TeacherTab.ATTENDANCE,
+                    onClick = { selectedTab = TeacherTab.ATTENDANCE },
+                    icon = { Icon(Icons.AutoMirrored.Filled.FactCheck, contentDescription = "Attendance") },
+                    label = { Text("Attendance") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == TeacherTab.ALERTS,
+                    onClick = { selectedTab = TeacherTab.ALERTS },
+                    icon = { Icon(Icons.Default.Notifications, contentDescription = "Alerts") },
+                    label = { Text("Alerts") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == TeacherTab.MEETINGS,
+                    onClick = { selectedTab = TeacherTab.MEETINGS },
+                    icon = { Icon(Icons.Default.Groups, contentDescription = "Meetings") },
+                    label = { Text("Meetings") }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            when (selectedTab) {
+                TeacherTab.HOME -> TeacherHomeTabView(
+                    teacher = teacher,
+                    onNavigateToLectures = { selectedTab = TeacherTab.LECTURES },
+                    onNavigateToAttendance = { selectedTab = TeacherTab.ATTENDANCE }
+                )
+                TeacherTab.LECTURES -> TeacherLecturesTabView(
+                    teacher = teacher,
+                    sessionsList = sessionsList,
+                    onUpdateSessions = { sessionsList = it.toMutableList() }
+                )
+                TeacherTab.ATTENDANCE -> TeacherAttendanceTabView(teacher = teacher)
+                TeacherTab.ALERTS -> TeacherAlertsTabView(teacher = teacher)
+                TeacherTab.MEETINGS -> TeacherMeetingsTabView(
+                    teacher = teacher,
+                    meetingsList = meetingsList,
+                    onUpdateMeetings = { meetingsList = it.toMutableList() }
+                )
+            }
+        }
+    }
+}
+
+// ------------------- TAB 1: TEACHER HOME -------------------
+@Composable
+fun TeacherHomeTabView(
+    teacher: Teacher,
+    onNavigateToLectures: () -> Unit,
+    onNavigateToAttendance: () -> Unit
+) {
+    val nextUpSession = UniversityRepository.sampleSessions.firstOrNull()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Card 1: Next Up Class to Teach
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Next Up Teaching Session • Dept: ${teacher.department}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = nextUpSession?.moduleCode ?: "COMP5001",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${nextUpSession?.type ?: "Lecture"} • ${nextUpSession?.startTime ?: "10:00 AM"}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Room,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Room ${nextUpSession?.roomNumber ?: "K204"}, ${nextUpSession?.buildingName ?: "Mellor Building"}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = onNavigateToLectures,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Manage Timetable")
+                }
+            }
+        }
+
+        // Card 2: Class Attendance Summary
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.FactCheck,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Overall Class Attendance Average",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                val reportRate = teacher.generateYearlyAverageReport("COMP5001", UniversityRepository.sampleAttendanceRecords)
+                Text(
+                    text = "${reportRate.toInt()}% Average",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Assigned Modules: ${teacher.assignedModules.joinToString(", ")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { reportRate / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = onNavigateToAttendance,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("View Student Breakdown & Warnings")
+                }
+            }
+        }
+
+        // Card 3: Recent Staff Alerts
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Recent Staff Alerts",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Groups,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 12.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Pending Student Meeting Requests",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "Check Meetings tab to approve/decline",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------- TAB 2: LECTURES & MANAGEMENT (via Teacher Domain methods) -------------------
+@Composable
+fun TeacherLecturesTabView(
+    teacher: Teacher,
+    sessionsList: List<TutorialLecture>,
+    onUpdateSessions: (List<TutorialLecture>) -> Unit
+) {
+    val sortedSessions = remember(sessionsList) {
+        teacher.viewLecturesTutorialsSoonestFirst(sessionsList)
+    }
+
+    var editingSession by remember { mutableStateOf<TutorialLecture?>(null) }
+    var newTimeText by remember { mutableStateOf("") }
+    var newRoomText by remember { mutableStateOf("") }
+
+    if (editingSession != null) {
+        AlertDialog(
+            onDismissRequest = { editingSession = null },
+            title = { Text("Reschedule Session (Teacher Domain)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Modifying: ${editingSession?.moduleCode} ${editingSession?.type}")
+                    OutlinedTextField(
+                        value = newTimeText,
+                        onValueChange = { newTimeText = it },
+                        label = { Text("New Date & Time") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = newRoomText,
+                        onValueChange = { newRoomText = it },
+                        label = { Text("New Room Number") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val session = editingSession
+                        if (session != null) {
+                            teacher.editTutorialLecture(
+                                session = session,
+                                dateTime = if (newTimeText.isNotBlank()) newTimeText else session.startTime,
+                                room = if (newRoomText.isNotBlank()) newRoomText else session.roomNumber
+                            )
+                            onUpdateSessions(sessionsList.toList())
+                        }
+                        editingSession = null
+                    }
+                ) {
+                    Text("Save Changes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSession = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text(
+                text = "Teaching Timetable (Soonest First)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        items(sortedSessions) { session ->
+            val isCancelled = session.status == "CANCELLED"
+            val isNextUp = session == sortedSessions.firstOrNull { it.status != "CANCELLED" }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isCancelled) MaterialTheme.colorScheme.errorContainer
+                    else if (isNextUp) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = session.moduleCode,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isCancelled) {
+                            Badge(containerColor = MaterialTheme.colorScheme.error) {
+                                Text("CANCELLED", modifier = Modifier.padding(4.dp))
+                            }
+                        } else if (isNextUp) {
+                            Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                                Text("SOONEST", modifier = Modifier.padding(4.dp))
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = session.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "${session.startTime} (${session.type})",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Room,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Room ${session.roomNumber}, ${session.buildingName}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Management Controls: Cancel & Reschedule via Teacher domain
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                editingSession = session
+                                newTimeText = session.startTime
+                                newRoomText = session.roomNumber
+                            },
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Reschedule")
+                        }
+
+                        Button(
+                            onClick = {
+                                if (isCancelled) {
+                                    session.status = "SCHEDULED"
+                                } else {
+                                    teacher.cancelTutorialLecture(session)
+                                }
+                                onUpdateSessions(sessionsList.toList())
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isCancelled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (isCancelled) Icons.Default.Restore else Icons.Default.Cancel,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isCancelled) "Restore" else "Cancel Class")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------- TAB 3: ATTENDANCE & LOW ATTENDANCE WARNINGS -------------------
+@Composable
+fun TeacherAttendanceTabView(teacher: Teacher) {
+    val records = UniversityRepository.sampleAttendanceRecords
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Module Attendance Overview
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Module Attendance Averages (Teacher Domain)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                teacher.assignedModules.forEach { module ->
+                    val rate = teacher.generateYearlyAverageReport(module, records)
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Module $module", style = MaterialTheme.typography.bodyMedium)
+                            Text("${rate.toInt()}%", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { rate / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Low Attendance Warning Section
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = "Students Requiring Support (< 75% Attendance)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        val flaggedRecords = records.filter { it.flagLowAttendance(75f) }
+        flaggedRecords.forEach { record ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Student ID: ${record.studentID}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = "Module: ${record.moduleCode} • Absent on ${record.sessionDate}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                        Badge(containerColor = MaterialTheme.colorScheme.error) {
+                            Text("FLAGGED", modifier = Modifier.padding(4.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { /* Contact student */ },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Send Attendance Notice")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------- TAB 4: NOTIFICATIONS & BROADCAST POSTER -------------------
+@Composable
+fun TeacherAlertsTabView(teacher: Teacher) {
+    var titleText by remember { mutableStateOf("") }
+    var contentText by remember { mutableStateOf("") }
+    var publishedNotifications by remember { mutableStateOf(UniversityRepository.sampleNotifications) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "Post New Broadcast Notification (Department: ${teacher.department})",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        OutlinedTextField(
+            value = titleText,
+            onValueChange = { titleText = it },
+            label = { Text("Announcement Title") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = contentText,
+            onValueChange = { contentText = it },
+            label = { Text("Message Body") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(100.dp),
+            maxLines = 4
+        )
+
+        Button(
+            onClick = {
+                if (titleText.isNotBlank() && contentText.isNotBlank()) {
+                    val newNotice = Notification(
+                        notificationID = "N_${System.currentTimeMillis()}",
+                        recipientID = "ALL",
+                        message = "$titleText - $contentText",
+                        category = "ANNOUNCEMENT",
+                        createdAt = "Just now",
+                        isRead = false,
+                        isUrgentUnder24h = false
+                    )
+                    newNotice.dispatchLiveAlert()
+                    publishedNotifications = (listOf(newNotice) + publishedNotifications).toMutableList()
+                    titleText = ""
+                    contentText = ""
+                }
+            },
+            modifier = Modifier.align(Alignment.End),
+            enabled = titleText.isNotBlank() && contentText.isNotBlank()
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Send,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text("Broadcast Notification")
+        }
+
+        HorizontalDivider()
+
+        Text(
+            text = "Broadcasted Announcements Feed",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        publishedNotifications.forEach { notification ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "[${notification.category}] ${notification.message}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = notification.createdAt,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ------------------- TAB 5: MEETINGS APPROVAL & SCHEDULING (via Teacher domain methods) -------------------
+@Composable
+fun TeacherMeetingsTabView(
+    teacher: Teacher,
+    meetingsList: List<Meeting>,
+    onUpdateMeetings: (List<Meeting>) -> Unit
+) {
+    var selectedForApproval by remember { mutableStateOf<Meeting?>(null) }
+    var approvedTimeText by remember { mutableStateOf("") }
+    var approvedRoomText by remember { mutableStateOf("") }
+
+    if (selectedForApproval != null) {
+        AlertDialog(
+            onDismissRequest = { selectedForApproval = null },
+            title = { Text("Approve & Schedule Meeting (Teacher Domain)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Student ID: ${selectedForApproval?.studentID}")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = approvedTimeText,
+                        onValueChange = { approvedTimeText = it },
+                        label = { Text("Confirmed Date & Time") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = approvedRoomText,
+                        onValueChange = { approvedRoomText = it },
+                        label = { Text("Confirmed Office / Room Number") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val meeting = selectedForApproval
+                        if (meeting != null) {
+                            teacher.approveMeeting(
+                                meeting = meeting,
+                                dateTime = if (approvedTimeText.isNotBlank()) approvedTimeText else meeting.requestedDateTime,
+                                room = if (approvedRoomText.isNotBlank()) approvedRoomText else meeting.roomNumber
+                            )
+                            onUpdateMeetings(meetingsList.toList())
+                        }
+                        selectedForApproval = null
+                    }
+                ) {
+                    Text("Approve & Schedule")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedForApproval = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "Pending Student Meeting Requests",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        val pendingList = meetingsList.filter { it.approvalStatus == "PENDING" }
+        if (pendingList.isEmpty()) {
+            Text(
+                text = "No pending meeting requests.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+        } else {
+            pendingList.forEach { meeting ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Student ID: ${meeting.studentID}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Badge(containerColor = MaterialTheme.colorScheme.secondary) {
+                                Text(meeting.approvalStatus, modifier = Modifier.padding(4.dp))
+                            }
+                        }
+                        Text(
+                            text = "Requested: ${meeting.requestedDateTime}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    teacher.declineMeeting(meeting)
+                                    onUpdateMeetings(meetingsList.toList())
+                                },
+                                modifier = Modifier.padding(end = 8.dp)
+                            ) {
+                                Text("Decline")
+                            }
+                            Button(
+                                onClick = {
+                                    selectedForApproval = meeting
+                                    approvedTimeText = meeting.requestedDateTime
+                                    approvedRoomText = meeting.roomNumber
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Approve & Set Time")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider()
+
+        Text(
+            text = "Confirmed Upcoming Meetings",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        val approvedList = meetingsList.filter { it.approvalStatus == "APPROVED" }
+        if (approvedList.isEmpty()) {
+            Text(
+                text = "No confirmed meetings scheduled.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+        } else {
+            approvedList.forEach { meeting ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Student ID: ${meeting.studentID}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Confirmed: ${meeting.confirmedDateTime}",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "Location: Room ${meeting.roomNumber}, ${meeting.buildingName}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

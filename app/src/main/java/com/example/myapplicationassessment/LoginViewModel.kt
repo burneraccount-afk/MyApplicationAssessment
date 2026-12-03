@@ -1,24 +1,69 @@
 package com.example.myapplicationassessment
 
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
-import androidx.compose.runtime.State
 
 class LoginViewModel : ViewModel() {
     private val _uiState = mutableStateOf(LoginUiState())
     val uiState: State<LoginUiState> = _uiState
 
+    fun fillStudentDemo() {
+        _uiState.value = _uiState.value.copy(
+            username = "s0123456",
+            password = "password123",
+            usernameError = null,
+            errorMessage = null
+        )
+    }
+
+    fun fillTeacherDemo() {
+        _uiState.value = _uiState.value.copy(
+            username = "staff@staffs.ac.uk",
+            password = "password123",
+            usernameError = null,
+            errorMessage = null
+        )
+    }
+
+    fun onUsernameChange(newValue: String) {
+        _uiState.value = _uiState.value.copy(
+            username = newValue,
+            usernameError = null,
+            errorMessage = null
+        )
+    }
+
     fun onEmailChange(newValue: String) {
-        _uiState.value = _uiState.value.copy(email = newValue)
+        onUsernameChange(newValue)
     }
 
     fun onPasswordChange(newValue: String) {
-        _uiState.value = _uiState.value.copy(password = newValue)
+        _uiState.value = _uiState.value.copy(
+            password = newValue,
+            errorMessage = null
+        )
+    }
+
+    fun togglePasswordVisibility() {
+        _uiState.value = _uiState.value.copy(
+            isPasswordVisible = !_uiState.value.isPasswordVisible
+        )
     }
 
     fun onLoginClick(onSuccess: (String) -> Unit) {
-        // Mock logic: If email contains "staff", they are a teacher
-        val role = if (_uiState.value.email.contains("staff")) "TEACHER" else "STUDENT"
-        onSuccess(role)
+        val username = _uiState.value.username.trim().lowercase()
+        val password = _uiState.value.password
+
+        if (username.isEmpty() || password.isEmpty()) {
+            _uiState.value = _uiState.value.copy(
+                usernameError = "Username must be correctly formatted",
+                errorMessage = "Invalid credentials. Please check your university username and password and try again."
+            )
+        } else if (username.contains("staff") || username.contains("teacher") || username.startsWith("t")) {
+            onSuccess("TEACHER")
+        } else {
+            onSuccess("STUDENT")
+        }
     }
 }
