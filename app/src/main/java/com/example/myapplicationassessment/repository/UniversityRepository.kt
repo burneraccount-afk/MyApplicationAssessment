@@ -1,32 +1,195 @@
 package com.example.myapplicationassessment.repository
 
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.example.myapplicationassessment.model.*
+import kotlinx.serialization.json.Json
 
 object UniversityRepository {
 
-    val sampleStudent = Student(
-        userID = "s0123456",
-        fullName = "Alex Morgan",
-        email = "s0123456@staffs.ac.uk",
-        passwordHash = "hash123",
-        darkModeEnabled = false,
-        notificationsEnabled = true,
-        courseCode = "BSc Computer Science",
-        overallAttendanceRate = 88.0f
-    )
+    val rawUsersJson = """
+    {
+      "teachers": [
+        {
+          "userID": "t0199201",
+          "fullName": "Dr. Alex Smith",
+          "email": "staff@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "department": "Computing & Digital Technologies",
+          "assignedModules": ["COMP5001", "COMP5002", "COMP5003", "COMP5004"]
+        },
+        {
+          "userID": "t0188310",
+          "fullName": "Prof. Sarah Jenkins",
+          "email": "s.jenkins@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "department": "Software Engineering",
+          "assignedModules": ["COMP5002", "COMP5005"]
+        },
+        {
+          "userID": "t0177420",
+          "fullName": "Dr. David Miller",
+          "email": "d.miller@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "department": "Cybersecurity",
+          "assignedModules": ["COMP5004"]
+        }
+      ],
+      "students": [
+        {
+          "userID": "s0123456",
+          "fullName": "Alex Morgan",
+          "email": "s0123456@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Computer Science",
+          "overallAttendanceRate": 88.0
+        },
+        {
+          "userID": "s0199482",
+          "fullName": "Sarah Jenkins",
+          "email": "s0199482@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Software Engineering",
+          "overallAttendanceRate": 62.0
+        },
+        {
+          "userID": "s0188392",
+          "fullName": "Michael Brown",
+          "email": "s0188392@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Computer Science",
+          "overallAttendanceRate": 70.0
+        },
+        {
+          "userID": "s0177211",
+          "fullName": "David Clark",
+          "email": "s0177211@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Cybersecurity",
+          "overallAttendanceRate": 68.0
+        },
+        {
+          "userID": "s0166543",
+          "fullName": "Emily Taylor",
+          "email": "s0166543@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Data Science",
+          "overallAttendanceRate": 94.0
+        },
+        {
+          "userID": "s0155432",
+          "fullName": "James Wilson",
+          "email": "s0155432@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Artificial Intelligence",
+          "overallAttendanceRate": 85.0
+        },
+        {
+          "userID": "s0144321",
+          "fullName": "Jessica White",
+          "email": "s0144321@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Computer Science",
+          "overallAttendanceRate": 91.0
+        },
+        {
+          "userID": "s0133210",
+          "fullName": "Daniel Harris",
+          "email": "s0133210@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "courseCode": "BSc Web Development",
+          "overallAttendanceRate": 78.0
+        }
+      ],
+      "administrators": [
+        {
+          "userID": "a0100001",
+          "fullName": "Chief Administrator",
+          "email": "admin@staffs.ac.uk",
+          "passwordHash": "hash123",
+          "adminLevel": "SuperAdmin"
+        }
+      ]
+    }
+    """.trimIndent()
 
-    val sampleTeacher = Teacher(
-        userID = "t0199201",
-        fullName = "Dr. Alex Smith",
-        email = "staff@staffs.ac.uk",
-        passwordHash = "hash123",
-        darkModeEnabled = false,
-        notificationsEnabled = true,
-        department = "Computing & Digital Technologies",
-        assignedModules = listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004")
-    )
+    private val jsonParser = Json { ignoreUnknownKeys = true }
 
-    val sampleSessions = mutableListOf(
+    val seedData: UsersSeedDataDto by lazy {
+        jsonParser.decodeFromString<UsersSeedDataDto>(rawUsersJson)
+    }
+
+    val loadedTeachers: List<Teacher> by lazy {
+        seedData.teachers.map { it.toDomain() }
+    }
+
+    val loadedStudents: List<Student> by lazy {
+        seedData.students.map { it.toDomain() }
+    }
+
+    val loadedAdministrators: List<Administrator> by lazy {
+        seedData.administrators.map { it.toDomain() }
+    }
+
+    var currentUser: User? = null
+
+    val sampleStudent: Student
+        get() = (currentUser as? Student) ?: loadedStudents.firstOrNull() ?: Student(
+            userID = "s0123456",
+            fullName = "Alex Morgan",
+            email = "s0123456@staffs.ac.uk",
+            passwordHash = "hash123",
+            darkModeEnabled = false,
+            notificationsEnabled = true,
+            courseCode = "BSc Computer Science",
+            overallAttendanceRate = 88.0f
+        )
+
+    val sampleTeacher: Teacher
+        get() = (currentUser as? Teacher) ?: loadedTeachers.firstOrNull() ?: Teacher(
+            userID = "t0199201",
+            fullName = "Dr. Alex Smith",
+            email = "staff@staffs.ac.uk",
+            passwordHash = "hash123",
+            darkModeEnabled = false,
+            notificationsEnabled = true,
+            department = "Computing & Digital Technologies",
+            assignedModules = listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004")
+        )
+
+    fun authenticateUser(usernameInput: String): User? {
+        val query = usernameInput.trim().lowercase()
+        if (query.isEmpty()) return null
+
+        val studentMatch = loadedStudents.find {
+            it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true)
+        }
+        if (studentMatch != null) {
+            currentUser = studentMatch
+            return studentMatch
+        }
+
+        val teacherMatch = loadedTeachers.find {
+            it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true)
+        }
+        if (teacherMatch != null) {
+            currentUser = teacherMatch
+            return teacherMatch
+        }
+
+        val adminMatch = loadedAdministrators.find {
+            it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true)
+        }
+        if (adminMatch != null) {
+            currentUser = adminMatch
+            return adminMatch
+        }
+
+        // User is not on the registered list
+        return null
+    }
+
+    val sampleSessions: SnapshotStateList<TutorialLecture> = mutableStateListOf(
         TutorialLecture(
             sessionID = "S1",
             moduleCode = "COMP5001",
@@ -41,7 +204,7 @@ object UniversityRepository {
         TutorialLecture(
             sessionID = "S2",
             moduleCode = "COMP5002",
-            title = "Software Engineering",
+            title = "Software Engineering Principles",
             type = "Tutorial",
             startTime = "Today @ 2:00 PM",
             endTime = "Today @ 4:00 PM",
@@ -70,10 +233,43 @@ object UniversityRepository {
             roomNumber = "Tech Lab 4",
             buildingName = "Beacon Building",
             status = "SCHEDULED"
+        ),
+        TutorialLecture(
+            sessionID = "S5",
+            moduleCode = "COMP5005",
+            title = "Advanced Software Architecture",
+            type = "Lecture",
+            startTime = "Thursday, Dec 5 @ 11:00 AM",
+            endTime = "Thursday, Dec 5 @ 1:00 PM",
+            roomNumber = "S201",
+            buildingName = "Science Building",
+            status = "SCHEDULED"
+        ),
+        TutorialLecture(
+            sessionID = "S6",
+            moduleCode = "COMP5006",
+            title = "Artificial Intelligence & ML",
+            type = "Lecture",
+            startTime = "Wednesday, Dec 4 @ 10:00 AM",
+            endTime = "Wednesday, Dec 4 @ 12:00 PM",
+            roomNumber = "AI Lab 1",
+            buildingName = "Beacon Building",
+            status = "SCHEDULED"
+        ),
+        TutorialLecture(
+            sessionID = "S7",
+            moduleCode = "COMP5007",
+            title = "Web Development & Frameworks",
+            type = "Lab Session",
+            startTime = "Friday, Dec 6 @ 9:00 AM",
+            endTime = "Friday, Dec 6 @ 11:00 AM",
+            roomNumber = "Web Lab 2",
+            buildingName = "Mellor Building",
+            status = "SCHEDULED"
         )
     )
 
-    val sampleMeetings = mutableListOf(
+    val sampleMeetings: SnapshotStateList<Meeting> = mutableStateListOf(
         Meeting(
             meetingID = "M1",
             studentID = "s0123456",
@@ -113,11 +309,11 @@ object UniversityRepository {
         AttendanceRecord("A5", "s0188392", "S1", "COMP5002", "2026-12-01", false)
     )
 
-    val sampleNotifications = mutableListOf(
+    val sampleNotifications: SnapshotStateList<Notification> = mutableStateListOf(
         Notification(
             notificationID = "N1",
             recipientID = "s0123456",
-            message = "Deadline: COMP5002 Assignment Submission @ 11:59 PM",
+            message = "Deadline: COMP5002 Assignment Submission due Today @ 11:59 PM",
             category = "ASSESSMENT",
             createdAt = "Today, 10:30 AM",
             isRead = false,
@@ -126,11 +322,101 @@ object UniversityRepository {
         Notification(
             notificationID = "N2",
             recipientID = "s0123456",
-            message = "Lecture Soonest Alert: COMP5001 starts in 30 minutes",
+            message = "Lecture Alert: COMP5001 starts in 30 minutes in Room K204",
             category = "LECTURE",
             createdAt = "Today, 9:30 AM",
             isRead = false,
             isUrgentUnder24h = true
+        ),
+        Notification(
+            notificationID = "N3",
+            recipientID = "s0199482",
+            message = "URGENT ATTENDANCE WARNING: Overall rate dropped to 62%! Contact tutor.",
+            category = "ATTENDANCE",
+            createdAt = "Today, 8:00 AM",
+            isRead = false,
+            isUrgentUnder24h = true
+        ),
+        Notification(
+            notificationID = "N4",
+            recipientID = "s0199482",
+            message = "Deadline: COMP5005 Advanced Software Architecture Essay due Friday",
+            category = "ASSESSMENT",
+            createdAt = "Yesterday",
+            isRead = false,
+            isUrgentUnder24h = false
+        ),
+        Notification(
+            notificationID = "N5",
+            recipientID = "s0188392",
+            message = "Attendance Notice: Overall rate is 70% (Below 75% threshold)",
+            category = "ATTENDANCE",
+            createdAt = "Today, 8:15 AM",
+            isRead = false,
+            isUrgentUnder24h = true
+        ),
+        Notification(
+            notificationID = "N6",
+            recipientID = "s0177211",
+            message = "Attendance Notice: Overall rate is 68%. Please review log.",
+            category = "ATTENDANCE",
+            createdAt = "Yesterday",
+            isRead = false,
+            isUrgentUnder24h = true
+        ),
+        Notification(
+            notificationID = "N7",
+            recipientID = "s0177211",
+            message = "Lab Relocation: COMP5004 Cybersecurity Lab moved to Tech Lab 4",
+            category = "LECTURE",
+            createdAt = "2 days ago",
+            isRead = false,
+            isUrgentUnder24h = false
+        ),
+        Notification(
+            notificationID = "N8",
+            recipientID = "s0166543",
+            message = "Commendation: Outstanding 94% Attendance Record!",
+            category = "ANNOUNCEMENT",
+            createdAt = "3 days ago",
+            isRead = true,
+            isUrgentUnder24h = false
+        ),
+        Notification(
+            notificationID = "N9",
+            recipientID = "s0155432",
+            message = "Event: AI & Quantum Computing Guest Lecture on Friday @ 2:00 PM",
+            category = "LECTURE",
+            createdAt = "Yesterday",
+            isRead = false,
+            isUrgentUnder24h = false
+        ),
+        Notification(
+            notificationID = "N10",
+            recipientID = "s0144321",
+            message = "Project Milestone: COMP5001 Mobile App Prototype Due Tomorrow",
+            category = "ASSESSMENT",
+            createdAt = "Today, 11:00 AM",
+            isRead = false,
+            isUrgentUnder24h = true
+        ),
+        Notification(
+            notificationID = "N11",
+            recipientID = "s0133210",
+            message = "Deadline: COMP5007 Web Frameworks Submission Due Friday @ 11:59 PM",
+            category = "ASSESSMENT",
+            createdAt = "Yesterday",
+            isRead = false,
+            isUrgentUnder24h = false
+        ),
+        Notification(
+            notificationID = "N12",
+            recipientID = "ALL",
+            message = "Campus Library 24/7 Revision Hours active starting next week.",
+            category = "ANNOUNCEMENT",
+            createdAt = "3 days ago",
+            isRead = true,
+            isUrgentUnder24h = false
         )
     )
 }

@@ -41,8 +41,8 @@ fun StudentDashboardScreen(
     var isMenuExpanded by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(student.notificationsEnabled) }
 
-    var sessionsList by remember { mutableStateOf(UniversityRepository.sampleSessions) }
-    var meetingsList by remember { mutableStateOf(UniversityRepository.sampleMeetings) }
+    val sessionsList = UniversityRepository.sampleSessions
+    val meetingsList = UniversityRepository.sampleMeetings
 
     Scaffold(
         topBar = {
@@ -198,6 +198,7 @@ fun StudentDashboardScreen(
                 )
                 StudentTab.ATTENDANCE -> AttendanceTabView(student = student)
                 StudentTab.ALERTS -> AlertsTabView(
+                    student = student,
                     isNotificationsEnabled = isNotificationsEnabled,
                     notifications = UniversityRepository.sampleNotifications
                 )
@@ -205,7 +206,9 @@ fun StudentDashboardScreen(
                     student = student,
                     meetingsList = meetingsList,
                     onRequestNewMeeting = { newMeeting ->
-                        meetingsList = (meetingsList + newMeeting).toMutableList()
+                        if (!UniversityRepository.sampleMeetings.contains(newMeeting)) {
+                            UniversityRepository.sampleMeetings.add(newMeeting)
+                        }
                     }
                 )
             }
@@ -220,7 +223,23 @@ fun HomeTabView(
     onNavigateToLectures: () -> Unit,
     onNavigateToAttendance: () -> Unit
 ) {
-    val nextUpSession = UniversityRepository.sampleSessions.firstOrNull()
+    val courseFilteredSessions = remember(student.courseCode) {
+        val course = student.courseCode.lowercase()
+        UniversityRepository.sampleSessions.filter { session ->
+            when {
+                course.contains("software engineering") -> session.moduleCode in listOf("COMP5001", "COMP5002", "COMP5005")
+                course.contains("cybersecurity") -> session.moduleCode in listOf("COMP5004", "COMP5001", "COMP5003")
+                course.contains("data science") -> session.moduleCode in listOf("COMP5003", "COMP5006")
+                course.contains("artificial intelligence") -> session.moduleCode in listOf("COMP5006", "COMP5001")
+                course.contains("web development") -> session.moduleCode in listOf("COMP5007", "COMP5003")
+                else -> session.moduleCode in listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004")
+            }
+        }
+    }
+
+    val nextUpSession = remember(courseFilteredSessions) {
+        student.viewLecturesTutorialsSoonestFirst(student.loadCachedSchedule(courseFilteredSessions)).firstOrNull()
+    }
 
     Column(
         modifier = Modifier
@@ -229,6 +248,14 @@ fun HomeTabView(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Welcome Greeting
+        Text(
+            text = "Welcome back, ${student.fullName}",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+
         // Card 1: Next Up Lecture
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -237,7 +264,7 @@ fun HomeTabView(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Next Up • Course: ${student.courseCode}",
+                    text = "Next Up • ${student.courseCode}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -249,7 +276,12 @@ fun HomeTabView(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${nextUpSession?.type ?: "Lecture"} • ${nextUpSession?.startTime ?: "10:00 AM"}",
+                    text = "${nextUpSession?.title ?: "Mobile App Development"} (${nextUpSession?.type ?: "Lecture"})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Time: ${nextUpSession?.startTime ?: "Today @ 10:00 AM"}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -272,7 +304,7 @@ fun HomeTabView(
                     onClick = onNavigateToLectures,
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("View Details")
+                    Text("View Full Timetable")
                 }
             }
         }
@@ -280,15 +312,18 @@ fun HomeTabView(
         // Card 2: Attendance Summary
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            colors = CardDefaults.cardColors(
+                containerColor = if (student.overallAttendanceRate < 75f) MaterialTheme.colorScheme.errorContainer
+                else MaterialTheme.colorScheme.primaryContainer
+            ),
             shape = RoundedCornerShape(12.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.CheckCircle,
+                        imageVector = if (student.overallAttendanceRate < 75f) Icons.Default.Warning else Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (student.overallAttendanceRate < 75f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -310,7 +345,7 @@ fun HomeTabView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp),
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (student.overallAttendanceRate < 75f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(
@@ -322,7 +357,7 @@ fun HomeTabView(
             }
         }
 
-        // Card 3: Recent Alerts
+        // Card 3: Personalized Recent Alerts
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -330,27 +365,53 @@ fun HomeTabView(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Recent Alerts",
+                    text = "Recent Alerts for ${student.fullName}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                val firstDeadline = UniversityRepository.sampleDeadlines.firstOrNull()
+
+                if (student.overallAttendanceRate < 75f) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "Low Attendance Notice (${student.overallAttendanceRate.toInt()}%)",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                text = "Your attendance is below 75%. Please contact your module tutor.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.NotificationsNone,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(end = 12.dp)
                     )
                     Column {
+                        val relevantModule = nextUpSession?.moduleCode ?: "COMP5001"
                         Text(
-                            text = "Deadline: ${firstDeadline?.moduleCode ?: "COMP5002"}",
+                            text = "Coursework Deadline: $relevantModule",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "${firstDeadline?.title ?: "Assignment"} - ${firstDeadline?.dueDateTime ?: "11:59 PM"}",
+                            text = "Upcoming assignment submission due @ 11:59 PM",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -361,14 +422,28 @@ fun HomeTabView(
     }
 }
 
-// ------------------- TAB 2: LECTURES (Soonest First via Student method) -------------------
+// ------------------- TAB 2: LECTURES (Course-Specific Soonest First) -------------------
 @Composable
 fun LecturesTabView(
     student: Student,
     allSessions: List<TutorialLecture>
 ) {
-    val sortedSessions = remember(allSessions) {
-        student.viewLecturesTutorialsSoonestFirst(student.loadCachedSchedule(allSessions))
+    val courseFilteredSessions = remember(allSessions, student.courseCode) {
+        val course = student.courseCode.lowercase()
+        allSessions.filter { session ->
+            when {
+                course.contains("software engineering") -> session.moduleCode in listOf("COMP5001", "COMP5002", "COMP5005")
+                course.contains("cybersecurity") -> session.moduleCode in listOf("COMP5004", "COMP5001", "COMP5003")
+                course.contains("data science") -> session.moduleCode in listOf("COMP5003", "COMP5006")
+                course.contains("artificial intelligence") -> session.moduleCode in listOf("COMP5006", "COMP5001")
+                course.contains("web development") -> session.moduleCode in listOf("COMP5007", "COMP5003")
+                else -> session.moduleCode in listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004") // Computer Science
+            }
+        }
+    }
+
+    val sortedSessions = remember(courseFilteredSessions) {
+        student.viewLecturesTutorialsSoonestFirst(student.loadCachedSchedule(courseFilteredSessions))
     }
 
     LazyColumn(
@@ -379,7 +454,7 @@ fun LecturesTabView(
     ) {
         item {
             Text(
-                text = "Upcoming Timetable (Soonest First)",
+                text = "${student.courseCode} Timetable (Soonest First)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -542,17 +617,29 @@ fun AttendanceTabView(student: Student) {
     }
 }
 
-// ------------------- TAB 4: ALERTS / NOTIFICATIONS -------------------
+// ------------------- TAB 4: ALERTS / NOTIFICATIONS (Student-Specific) -------------------
 @Composable
 fun AlertsTabView(
+    student: Student,
     isNotificationsEnabled: Boolean,
     notifications: List<Notification>
 ) {
+    val studentNotifications = notifications.filter {
+        it.recipientID == student.userID || it.recipientID == "ALL"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
+        Text(
+            text = "Alerts & Notifications for ${student.fullName}",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
         if (!isNotificationsEnabled) {
             Card(
                 modifier = Modifier
@@ -579,34 +666,47 @@ fun AlertsTabView(
             }
         }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(notifications) { notification ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "[${notification.category}] ${notification.message}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (notification.isUrgentUnder24h) {
-                                Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                    Text("URGENT", modifier = Modifier.padding(4.dp))
+        if (studentNotifications.isEmpty()) {
+            Text(
+                text = "No notifications for your account at this time.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(studentNotifications) { notification ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (notification.isUrgentUnder24h) MaterialTheme.colorScheme.errorContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "[${notification.category}] ${notification.message}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (notification.isUrgentUnder24h) MaterialTheme.colorScheme.onErrorContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (notification.isUrgentUnder24h) {
+                                    Badge(containerColor = MaterialTheme.colorScheme.error) {
+                                        Text("URGENT", modifier = Modifier.padding(4.dp))
+                                    }
                                 }
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = notification.createdAt,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = notification.createdAt,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
                     }
                 }
             }
@@ -623,6 +723,8 @@ fun MeetingsTabView(
 ) {
     var teacherIdInput by remember { mutableStateOf("") }
     var preferredTimeInput by remember { mutableStateOf("") }
+    var requestError by remember { mutableStateOf<String?>(null) }
+    var requestSuccess by remember { mutableStateOf<String?>(null) }
 
     val studentMeetings = meetingsList.filter { it.studentID == student.userID }
     val soonestMeeting = studentMeetings.firstOrNull { it.approvalStatus == "APPROVED" }
@@ -678,8 +780,11 @@ fun MeetingsTabView(
 
         OutlinedTextField(
             value = teacherIdInput,
-            onValueChange = { teacherIdInput = it },
-            label = { Text("Teacher ID / Name (e.g. t0199201 / Dr. Smith)") },
+            onValueChange = {
+                teacherIdInput = it
+                requestError = null
+            },
+            label = { Text("Teacher ID / Email / Name (e.g. t0199201 / staff@staffs.ac.uk)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -692,16 +797,90 @@ fun MeetingsTabView(
             singleLine = true
         )
 
+        if (requestError != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Text(
+                        text = requestError!!,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
+        if (requestSuccess != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Text(
+                        text = requestSuccess!!,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        }
+
         Button(
             onClick = {
                 if (teacherIdInput.isNotBlank() && preferredTimeInput.isNotBlank()) {
-                    val newMeeting = student.requestMeeting(
-                        teacherID = teacherIdInput,
-                        preferredDateTime = preferredTimeInput
-                    )
-                    onRequestNewMeeting(newMeeting)
-                    teacherIdInput = ""
-                    preferredTimeInput = ""
+                    val query = teacherIdInput.trim().lowercase()
+                    val targetTeacher = UniversityRepository.loadedTeachers.find {
+                        it.userID.equals(query, ignoreCase = true) ||
+                                it.email.equals(query, ignoreCase = true) ||
+                                it.fullName.contains(query, ignoreCase = true)
+                    }
+
+                    if (targetTeacher == null) {
+                        requestError = "Error: '$teacherIdInput' is not a registered staff member. Please enter a valid Teacher ID or Email."
+                        requestSuccess = null
+                    } else {
+                        requestError = null
+                        val newMeeting = student.requestMeeting(
+                            teacherID = targetTeacher.userID,
+                            preferredDateTime = preferredTimeInput
+                        )
+                        onRequestNewMeeting(newMeeting)
+
+                        val teacherNotification = Notification(
+                            notificationID = "N_${System.currentTimeMillis()}",
+                            recipientID = targetTeacher.userID,
+                            message = "New Meeting Request from ${student.fullName} (${student.userID}) for $preferredTimeInput",
+                            category = "MEETING",
+                            createdAt = "Just now",
+                            isRead = false,
+                            isUrgentUnder24h = true
+                        )
+                        UniversityRepository.sampleNotifications.add(0, teacherNotification)
+
+                        requestSuccess = "Meeting request sent to ${targetTeacher.fullName} (${targetTeacher.userID})!"
+                        teacherIdInput = ""
+                        preferredTimeInput = ""
+                    }
                 }
             },
             enabled = teacherIdInput.isNotBlank() && preferredTimeInput.isNotBlank(),
@@ -729,7 +908,7 @@ fun MeetingsTabView(
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Teacher: ${meeting.teacherID}",
+                            text = "Teacher ID: ${meeting.teacherID}",
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )

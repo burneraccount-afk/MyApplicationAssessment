@@ -3,6 +3,7 @@ package com.example.myapplicationassessment
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import com.example.myapplicationassessment.repository.UniversityRepository
 
 class LoginViewModel : ViewModel() {
     private val _uiState = mutableStateOf(LoginUiState())
@@ -52,7 +53,7 @@ class LoginViewModel : ViewModel() {
     }
 
     fun onLoginClick(onSuccess: (String) -> Unit) {
-        val username = _uiState.value.username.trim().lowercase()
+        val username = _uiState.value.username.trim()
         val password = _uiState.value.password
 
         if (username.isEmpty() || password.isEmpty()) {
@@ -60,10 +61,16 @@ class LoginViewModel : ViewModel() {
                 usernameError = "Username must be correctly formatted",
                 errorMessage = "Invalid credentials. Please check your university username and password and try again."
             )
-        } else if (username.contains("staff") || username.contains("teacher") || username.startsWith("t")) {
-            onSuccess("TEACHER")
+            return
+        }
+
+        val authenticatedUser = UniversityRepository.authenticateUser(username)
+        if (authenticatedUser != null) {
+            onSuccess(authenticatedUser.role)
         } else {
-            onSuccess("STUDENT")
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Invalid credentials. Please check your university username and password and try again."
+            )
         }
     }
 }

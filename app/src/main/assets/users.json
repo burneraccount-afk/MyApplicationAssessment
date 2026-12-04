@@ -1,0 +1,103 @@
+{
+  "teachers": [
+    {
+      "userID": "t0199201",
+      "fullName": "Dr. Alex Smith",
+      "email": "staff@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "department": "Computing & Digital Technologies",
+      "assignedModules": ["COMP5001", "COMP5002", "COMP5003", "COMP5004"]
+    },
+    {
+      "userID": "t0188310",
+      "fullName": "Prof. Sarah Jenkins",
+      "email": "s.jenkins@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "department": "Software Engineering",
+      "assignedModules": ["COMP5002", "COMP5005"]
+    },
+    {
+      "userID": "t0177420",
+      "fullName": "Dr. David Miller",
+      "email": "d.miller@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "department": "Cybersecurity",
+      "assignedModules": ["COMP5004"]
+    }
+  ],
+  "students": [
+    {
+      "userID": "s0123456",
+      "fullName": "Alex Morgan",
+      "email": "s0123456@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Computer Science",
+      "overallAttendanceRate": 88.0
+    },
+    {
+      "userID": "s0199482",
+      "fullName": "Sarah Jenkins",
+      "email": "s0199482@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Software Engineering",
+      "overallAttendanceRate": 62.0
+    },
+    {
+      "userID": "s0188392",
+      "fullName": "Michael Brown",
+      "email": "s0188392@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Computer Science",
+      "overallAttendanceRate": 70.0
+    },
+    {
+      "userID": "s0177211",
+      "fullName": "David Clark",
+      "email": "s0177211@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Cybersecurity",
+      "overallAttendanceRate": 68.0
+    },
+    {
+      "userID": "s0166543",
+      "fullName": "Emily Taylor",
+      "email": "s0166543@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Data Science",
+      "overallAttendanceRate": 94.0
+    },
+    {
+      "userID": "s0155432",
+      "fullName": "James Wilson",
+      "email": "s0155432@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Artificial Intelligence",
+      "overallAttendanceRate": 85.0
+    },
+    {
+      "userID": "s0144321",
+      "fullName": "Jessica White",
+      "email": "s0144321@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Computer Science",
+      "overallAttendanceRate": 91.0
+    },
+    {
+      "userID": "s0133210",
+      "fullName": "Daniel Harris",
+      "email": "s0133210@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "courseCode": "BSc Web Development",
+      "overallAttendanceRate": 78.0
+    }
+  ],
+  "administrators": [
+    {
+      "userID": "a0100001",
+      "fullName": "Chief Administrator",
+      "email": "admin@staffs.ac.uk",
+      "passwordHash": "hash123",
+      "adminLevel": "SuperAdmin"
+    }
+  ]
+}

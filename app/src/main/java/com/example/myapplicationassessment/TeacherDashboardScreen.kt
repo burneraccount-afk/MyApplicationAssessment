@@ -41,8 +41,8 @@ fun TeacherDashboardScreen(
     var isMenuExpanded by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(teacher.notificationsEnabled) }
 
-    var sessionsList by remember { mutableStateOf(UniversityRepository.sampleSessions) }
-    var meetingsList by remember { mutableStateOf(UniversityRepository.sampleMeetings) }
+    val sessionsList = UniversityRepository.sampleSessions
+    val meetingsList = UniversityRepository.sampleMeetings
 
     Scaffold(
         topBar = {
@@ -195,14 +195,14 @@ fun TeacherDashboardScreen(
                 TeacherTab.LECTURES -> TeacherLecturesTabView(
                     teacher = teacher,
                     sessionsList = sessionsList,
-                    onUpdateSessions = { sessionsList = it.toMutableList() }
+                    onUpdateSessions = { /* Reactive SnapshotStateList updates in place */ }
                 )
                 TeacherTab.ATTENDANCE -> TeacherAttendanceTabView(teacher = teacher)
                 TeacherTab.ALERTS -> TeacherAlertsTabView(teacher = teacher)
                 TeacherTab.MEETINGS -> TeacherMeetingsTabView(
                     teacher = teacher,
                     meetingsList = meetingsList,
-                    onUpdateMeetings = { meetingsList = it.toMutableList() }
+                    onUpdateMeetings = { /* Reactive SnapshotStateList updates in place */ }
                 )
             }
         }
@@ -225,6 +225,14 @@ fun TeacherHomeTabView(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Welcome Greeting
+        Text(
+            text = "Welcome back, ${teacher.fullName}",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+
         // Card 1: Next Up Class to Teach
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -669,7 +677,13 @@ fun TeacherAttendanceTabView(teacher: Teacher) {
 fun TeacherAlertsTabView(teacher: Teacher) {
     var titleText by remember { mutableStateOf("") }
     var contentText by remember { mutableStateOf("") }
-    var publishedNotifications by remember { mutableStateOf(UniversityRepository.sampleNotifications) }
+    val publishedNotifications = UniversityRepository.sampleNotifications
+
+    val teacherNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), teacher.userID) {
+        publishedNotifications.filter {
+            it.recipientID == teacher.userID || it.recipientID == "ALL"
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -679,7 +693,7 @@ fun TeacherAlertsTabView(teacher: Teacher) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Post New Broadcast Notification (Department: ${teacher.department})",
+            text = "Post New Broadcast Notification (Dept: ${teacher.department})",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -715,7 +729,7 @@ fun TeacherAlertsTabView(teacher: Teacher) {
                         isUrgentUnder24h = false
                     )
                     newNotice.dispatchLiveAlert()
-                    publishedNotifications = (listOf(newNotice) + publishedNotifications).toMutableList()
+                    UniversityRepository.sampleNotifications.add(0, newNotice)
                     titleText = ""
                     contentText = ""
                 }
@@ -734,12 +748,12 @@ fun TeacherAlertsTabView(teacher: Teacher) {
         HorizontalDivider()
 
         Text(
-            text = "Broadcasted Announcements Feed",
+            text = "Alerts & Broadcast Feed for ${teacher.fullName}",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
 
-        publishedNotifications.forEach { notification ->
+        teacherNotifications.forEach { notification ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -769,51 +783,119 @@ fun TeacherMeetingsTabView(
     onUpdateMeetings: (List<Meeting>) -> Unit
 ) {
     var selectedForApproval by remember { mutableStateOf<Meeting?>(null) }
+    var approvedDateText by remember { mutableStateOf("") }
     var approvedTimeText by remember { mutableStateOf("") }
+    var approvedBuildingText by remember { mutableStateOf("") }
     var approvedRoomText by remember { mutableStateOf("") }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     if (selectedForApproval != null) {
         AlertDialog(
-            onDismissRequest = { selectedForApproval = null },
-            title = { Text("Approve & Schedule Meeting (Teacher Domain)") },
+            onDismissRequest = {
+                selectedForApproval = null
+                validationError = null
+            },
+            title = { Text("Approve & Schedule Meeting") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Student ID: ${selectedForApproval?.studentID}")
+                    Text("Topic: ${selectedForApproval?.requestedDateTime}")
                     Spacer(modifier = Modifier.height(4.dp))
+
+                    OutlinedTextField(
+                        value = approvedDateText,
+                        onValueChange = {
+                            approvedDateText = it
+                            validationError = null
+                        },
+                        label = { Text("Confirmed Date (e.g. Dec 6, 2026)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     OutlinedTextField(
                         value = approvedTimeText,
-                        onValueChange = { approvedTimeText = it },
-                        label = { Text("Confirmed Date & Time") },
-                        singleLine = true
+                        onValueChange = {
+                            approvedTimeText = it
+                            validationError = null
+                        },
+                        label = { Text("Confirmed Time (e.g. 2:30 PM)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    OutlinedTextField(
+                        value = approvedBuildingText,
+                        onValueChange = {
+                            approvedBuildingText = it
+                            validationError = null
+                        },
+                        label = { Text("Building Name (e.g. Mellor Building)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     OutlinedTextField(
                         value = approvedRoomText,
-                        onValueChange = { approvedRoomText = it },
-                        label = { Text("Confirmed Office / Room Number") },
-                        singleLine = true
+                        onValueChange = {
+                            approvedRoomText = it
+                            validationError = null
+                        },
+                        label = { Text("Room / Office Number (e.g. Office 312)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (validationError != null) {
+                        Text(
+                            text = validationError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         val meeting = selectedForApproval
-                        if (meeting != null) {
+                        if (approvedDateText.isBlank() || approvedTimeText.isBlank() || approvedBuildingText.isBlank() || approvedRoomText.isBlank()) {
+                            validationError = "Please enter a valid date, time, building, and room."
+                        } else if (meeting != null) {
+                            val confirmedTimeStr = "$approvedDateText @ $approvedTimeText"
+                            meeting.buildingName = approvedBuildingText
                             teacher.approveMeeting(
                                 meeting = meeting,
-                                dateTime = if (approvedTimeText.isNotBlank()) approvedTimeText else meeting.requestedDateTime,
-                                room = if (approvedRoomText.isNotBlank()) approvedRoomText else meeting.roomNumber
+                                dateTime = confirmedTimeStr,
+                                room = approvedRoomText
                             )
+
+                            // Notify Student
+                            val studentNotification = Notification(
+                                notificationID = "N_${System.currentTimeMillis()}",
+                                recipientID = meeting.studentID,
+                                message = "Meeting ACCEPTED: ${teacher.fullName} confirmed your meeting for $confirmedTimeStr in $approvedBuildingText, $approvedRoomText.",
+                                category = "MEETING",
+                                createdAt = "Just now",
+                                isRead = false,
+                                isUrgentUnder24h = true
+                            )
+                            UniversityRepository.sampleNotifications.add(0, studentNotification)
+
                             onUpdateMeetings(meetingsList.toList())
+                            selectedForApproval = null
+                            validationError = null
                         }
-                        selectedForApproval = null
                     }
                 ) {
-                    Text("Approve & Schedule")
+                    Text("Approve & Notify Student")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedForApproval = null }) {
+                TextButton(onClick = {
+                    selectedForApproval = null
+                    validationError = null
+                }) {
                     Text("Cancel")
                 }
             }
@@ -871,6 +953,19 @@ fun TeacherMeetingsTabView(
                             OutlinedButton(
                                 onClick = {
                                     teacher.declineMeeting(meeting)
+
+                                    // Notify Student of Decline
+                                    val studentNotification = Notification(
+                                        notificationID = "N_${System.currentTimeMillis()}",
+                                        recipientID = meeting.studentID,
+                                        message = "Meeting DECLINED: Your meeting request to ${teacher.fullName} was not accepted.",
+                                        category = "MEETING",
+                                        createdAt = "Just now",
+                                        isRead = false,
+                                        isUrgentUnder24h = false
+                                    )
+                                    UniversityRepository.sampleNotifications.add(0, studentNotification)
+
                                     onUpdateMeetings(meetingsList.toList())
                                 },
                                 modifier = Modifier.padding(end = 8.dp)
@@ -880,8 +975,11 @@ fun TeacherMeetingsTabView(
                             Button(
                                 onClick = {
                                     selectedForApproval = meeting
-                                    approvedTimeText = meeting.requestedDateTime
+                                    approvedDateText = "Dec 6, 2026"
+                                    approvedTimeText = "2:30 PM"
+                                    approvedBuildingText = meeting.buildingName
                                     approvedRoomText = meeting.roomNumber
+                                    validationError = null
                                 }
                             ) {
                                 Icon(
@@ -890,7 +988,7 @@ fun TeacherMeetingsTabView(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Approve & Set Time")
+                                Text("Approve & Schedule")
                             }
                         }
                     }
@@ -932,7 +1030,7 @@ fun TeacherMeetingsTabView(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "Location: Room ${meeting.roomNumber}, ${meeting.buildingName}",
+                            text = "Location: ${meeting.buildingName}, ${meeting.roomNumber}",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

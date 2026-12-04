@@ -294,35 +294,5 @@ fun LoginScreen(
                 }
             )
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Demo Quick Fill Buttons
-        Text(
-            text = "Quick Demo Accounts:",
-            fontSize = 12.sp,
-            color = Color(0xFF666666),
-            fontWeight = FontWeight.SemiBold
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(
-                onClick = { viewModel.fillStudentDemo() },
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Text("Demo Student", fontSize = 12.sp)
-            }
-
-            OutlinedButton(
-                onClick = { viewModel.fillTeacherDemo() },
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Text("Demo Teacher", fontSize = 12.sp)
-            }
-        }
     }
 }

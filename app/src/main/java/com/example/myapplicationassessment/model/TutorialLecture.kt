@@ -1,5 +1,8 @@
 package com.example.myapplicationassessment.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class TutorialLecture(
     val sessionID: String,
     val moduleCode: String,
