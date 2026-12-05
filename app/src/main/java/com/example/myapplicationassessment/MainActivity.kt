@@ -13,11 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.myapplicationassessment.repository.UniversityRepository
 import com.example.myapplicationassessment.ui.theme.MyApplicationAssessmentTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UniversityRepository.initPersistence(applicationContext)
         enableEdgeToEdge()
         setContent {
             val systemInDark = isSystemInDarkTheme()
@@ -26,6 +28,7 @@ class MainActivity : ComponentActivity() {
             MyApplicationAssessmentTheme(darkTheme = isDarkTheme) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     AppNavigation(
+                        systemInDark = systemInDark,
                         isDarkTheme = isDarkTheme,
                         onToggleDarkTheme = { isDarkTheme = it },
                         modifier = Modifier.padding(innerPadding)
@@ -38,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNavigation(
+    systemInDark: Boolean,
     isDarkTheme: Boolean,
     onToggleDarkTheme: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -50,8 +54,18 @@ fun AppNavigation(
         modifier = modifier
     ) {
         composable(NavRoutes.LOGIN) {
+            // Revert dark mode to system default when on login screen
+            val currentUserDark = UniversityRepository.currentUser?.darkModeEnabled ?: systemInDark
+            LaunchedEffect(Unit) {
+                onToggleDarkTheme(currentUserDark)
+            }
+
             LoginScreen(
                 onLoginSuccess = { role ->
+                    // Set dark mode preference specific to the authenticated user
+                    val userDark = UniversityRepository.currentUser?.darkModeEnabled ?: systemInDark
+                    onToggleDarkTheme(userDark)
+
                     val destination = if (role == "TEACHER") {
                         NavRoutes.TEACHER_DASHBOARD
                     } else {
@@ -65,10 +79,16 @@ fun AppNavigation(
         }
 
         composable(NavRoutes.STUDENT_DASHBOARD) {
+            val student = UniversityRepository.sampleStudent
+            LaunchedEffect(student.userID) {
+                onToggleDarkTheme(student.darkModeEnabled)
+            }
+
             StudentDashboardScreen(
-                isDarkTheme = isDarkTheme,
+                isDarkTheme = student.darkModeEnabled,
                 onToggleDarkTheme = onToggleDarkTheme,
                 onLogout = {
+                    onToggleDarkTheme(systemInDark)
                     navController.navigate(NavRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                     }
@@ -77,10 +97,16 @@ fun AppNavigation(
         }
 
         composable(NavRoutes.TEACHER_DASHBOARD) {
+            val teacher = UniversityRepository.sampleTeacher
+            LaunchedEffect(teacher.userID) {
+                onToggleDarkTheme(teacher.darkModeEnabled)
+            }
+
             TeacherDashboardScreen(
-                isDarkTheme = isDarkTheme,
+                isDarkTheme = teacher.darkModeEnabled,
                 onToggleDarkTheme = onToggleDarkTheme,
                 onLogout = {
+                    onToggleDarkTheme(systemInDark)
                     navController.navigate(NavRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                     }

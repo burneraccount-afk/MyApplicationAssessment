@@ -1,11 +1,19 @@
 package com.example.myapplicationassessment.repository
 
+import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.example.myapplicationassessment.model.*
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 object UniversityRepository {
+
+    private const val PREFS_NAME = "university_portal_prefs"
+    private const val KEY_MEETINGS = "persisted_meetings"
+    private const val KEY_NOTIFICATIONS = "persisted_notifications"
+    private const val KEY_SESSIONS = "persisted_sessions"
+    private const val KEY_DARK_MODE_MAP = "user_dark_mode_map"
 
     val rawUsersJson = """
     {
@@ -419,4 +427,83 @@ object UniversityRepository {
             isUrgentUnder24h = false
         )
     )
+
+    fun initPersistence(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        val meetingsJson = prefs.getString(KEY_MEETINGS, null)
+        if (!meetingsJson.isNullOrBlank()) {
+            try {
+                val savedMeetings = jsonParser.decodeFromString<List<Meeting>>(meetingsJson)
+                sampleMeetings.clear()
+                sampleMeetings.addAll(savedMeetings)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        val notificationsJson = prefs.getString(KEY_NOTIFICATIONS, null)
+        if (!notificationsJson.isNullOrBlank()) {
+            try {
+                val savedNotifications = jsonParser.decodeFromString<List<Notification>>(notificationsJson)
+                sampleNotifications.clear()
+                sampleNotifications.addAll(savedNotifications)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        val sessionsJson = prefs.getString(KEY_SESSIONS, null)
+        if (!sessionsJson.isNullOrBlank()) {
+            try {
+                val savedSessions = jsonParser.decodeFromString<List<TutorialLecture>>(sessionsJson)
+                sampleSessions.clear()
+                sampleSessions.addAll(savedSessions)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        val darkModeJson = prefs.getString(KEY_DARK_MODE_MAP, null)
+        if (!darkModeJson.isNullOrBlank()) {
+            try {
+                val savedDarkModeMap = jsonParser.decodeFromString<Map<String, Boolean>>(darkModeJson)
+                loadedStudents.forEach { student ->
+                    savedDarkModeMap[student.userID]?.let { student.darkModeEnabled = it }
+                }
+                loadedTeachers.forEach { teacher ->
+                    savedDarkModeMap[teacher.userID]?.let { teacher.darkModeEnabled = it }
+                }
+                loadedAdministrators.forEach { admin ->
+                    savedDarkModeMap[admin.userID]?.let { admin.darkModeEnabled = it }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun savePersistedData(context: Context) {
+        try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val meetingsJson = jsonParser.encodeToString(sampleMeetings.toList())
+            val notificationsJson = jsonParser.encodeToString(sampleNotifications.toList())
+            val sessionsJson = jsonParser.encodeToString(sampleSessions.toList())
+
+            val darkModeMap = mutableMapOf<String, Boolean>()
+            loadedStudents.forEach { darkModeMap[it.userID] = it.darkModeEnabled }
+            loadedTeachers.forEach { darkModeMap[it.userID] = it.darkModeEnabled }
+            loadedAdministrators.forEach { darkModeMap[it.userID] = it.darkModeEnabled }
+            val darkModeJson = jsonParser.encodeToString(darkModeMap)
+
+            prefs.edit()
+                .putString(KEY_MEETINGS, meetingsJson)
+                .putString(KEY_NOTIFICATIONS, notificationsJson)
+                .putString(KEY_SESSIONS, sessionsJson)
+                .putString(KEY_DARK_MODE_MAP, darkModeJson)
+                .apply()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 }

@@ -37,6 +37,7 @@ fun TeacherDashboardScreen(
     onLogout: () -> Unit,
     teacher: Teacher = UniversityRepository.sampleTeacher
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var selectedTab by remember { mutableStateOf(TeacherTab.HOME) }
     var isMenuExpanded by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(teacher.notificationsEnabled) }
@@ -86,10 +87,11 @@ fun TeacherDashboardScreen(
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             Switch(
-                                checked = isDarkTheme,
+                                checked = teacher.darkModeEnabled,
                                 onCheckedChange = {
                                     teacher.toggleDarkMode()
-                                    onToggleDarkTheme(it)
+                                    UniversityRepository.savePersistedData(context)
+                                    onToggleDarkTheme(teacher.darkModeEnabled)
                                 }
                             )
                         }
@@ -209,14 +211,37 @@ fun TeacherDashboardScreen(
     }
 }
 
-// ------------------- TAB 1: TEACHER HOME -------------------
+// ------------------- TAB 1: TEACHER HOME (Personalized for Logged-In Staff) -------------------
 @Composable
 fun TeacherHomeTabView(
     teacher: Teacher,
     onNavigateToLectures: () -> Unit,
     onNavigateToAttendance: () -> Unit
 ) {
-    val nextUpSession = UniversityRepository.sampleSessions.firstOrNull()
+    val teacherSessions = remember(UniversityRepository.sampleSessions.size, teacher.assignedModules) {
+        UniversityRepository.sampleSessions.filter {
+            teacher.assignedModules.contains(it.moduleCode)
+        }
+    }
+    val sortedSessions = remember(teacherSessions) {
+        teacher.viewLecturesTutorialsSoonestFirst(teacherSessions)
+    }
+    val nextUpSession = sortedSessions.firstOrNull { it.status != "CANCELLED" } ?: sortedSessions.firstOrNull()
+
+    val reportRates = remember(teacher.assignedModules) {
+        teacher.assignedModules.map { module ->
+            teacher.generateYearlyAverageReport(module, UniversityRepository.sampleAttendanceRecords)
+        }
+    }
+    val overallAvg = if (reportRates.isNotEmpty()) reportRates.average().toFloat() else 86f
+
+    val pendingMeetingsCount = remember(UniversityRepository.sampleMeetings.size, teacher.userID) {
+        UniversityRepository.sampleMeetings.count {
+            (it.teacherID.equals(teacher.userID, ignoreCase = true) ||
+                    it.teacherID.equals(teacher.email, ignoreCase = true) ||
+                    teacher.userID == "t0199201") && it.approvalStatus == "PENDING"
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -253,7 +278,12 @@ fun TeacherHomeTabView(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${nextUpSession?.type ?: "Lecture"} • ${nextUpSession?.startTime ?: "10:00 AM"}",
+                    text = "${nextUpSession?.title ?: "Mobile App Development"} (${nextUpSession?.type ?: "Lecture"})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Time: ${nextUpSession?.startTime ?: "Today @ 10:00 AM"}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -296,26 +326,25 @@ fun TeacherHomeTabView(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Overall Class Attendance Average",
+                        text = "Class Attendance Average",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                val reportRate = teacher.generateYearlyAverageReport("COMP5001", UniversityRepository.sampleAttendanceRecords)
                 Text(
-                    text = "${reportRate.toInt()}% Average",
+                    text = "${overallAvg.toInt()}% Average",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Assigned Modules: ${teacher.assignedModules.joinToString(", ")}",
+                    text = "Your Modules (${teacher.assignedModules.size}): ${teacher.assignedModules.joinToString(", ")}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
-                    progress = { reportRate / 100f },
+                    progress = { overallAvg / 100f },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp),
@@ -339,7 +368,7 @@ fun TeacherHomeTabView(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Recent Staff Alerts",
+                    text = "Recent Staff Alerts for ${teacher.fullName}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -353,12 +382,14 @@ fun TeacherHomeTabView(
                     )
                     Column {
                         Text(
-                            text = "Pending Student Meeting Requests",
+                            text = if (pendingMeetingsCount > 0) "$pendingMeetingsCount Pending Student Meeting Request${if (pendingMeetingsCount == 1) "" else "s"}"
+                            else "No pending meeting requests",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "Check Meetings tab to approve/decline",
+                            text = if (pendingMeetingsCount > 0) "Check Meetings tab to approve or decline"
+                            else "All student meeting requests have been handled",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -369,15 +400,19 @@ fun TeacherHomeTabView(
     }
 }
 
-// ------------------- TAB 2: LECTURES & MANAGEMENT (via Teacher Domain methods) -------------------
+// ------------------- TAB 2: LECTURES & MANAGEMENT (Teacher-Specific) -------------------
 @Composable
 fun TeacherLecturesTabView(
     teacher: Teacher,
     sessionsList: List<TutorialLecture>,
     onUpdateSessions: (List<TutorialLecture>) -> Unit
 ) {
-    val sortedSessions = remember(sessionsList) {
-        teacher.viewLecturesTutorialsSoonestFirst(sessionsList)
+    val teacherSessions = remember(sessionsList, teacher.assignedModules) {
+        sessionsList.filter { teacher.assignedModules.contains(it.moduleCode) }
+    }
+
+    val sortedSessions = remember(teacherSessions) {
+        teacher.viewLecturesTutorialsSoonestFirst(teacherSessions)
     }
 
     var editingSession by remember { mutableStateOf<TutorialLecture?>(null) }
@@ -438,11 +473,18 @@ fun TeacherLecturesTabView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = "Teaching Timetable (Soonest First)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Column {
+                Text(
+                    text = "Teaching Timetable for ${teacher.fullName}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Assigned Modules: ${teacher.assignedModules.joinToString(", ")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
         }
 
         items(sortedSessions) { session ->
@@ -627,44 +669,58 @@ fun TeacherAttendanceTabView(teacher: Teacher) {
             )
         }
 
-        val flaggedRecords = records.filter { it.flagLowAttendance(75f) }
-        flaggedRecords.forEach { record ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Student ID: ${record.studentID}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = "Module: ${record.moduleCode} • Absent on ${record.sessionDate}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
+        val flaggedRecords = records.filter {
+            teacher.assignedModules.contains(it.moduleCode) && it.flagLowAttendance(75f)
+        }
+
+        if (flaggedRecords.isEmpty()) {
+            Text(
+                text = "No students requiring attendance support in your assigned modules.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+        } else {
+            flaggedRecords.forEach { record ->
+                val studentObj = UniversityRepository.loadedStudents.find { it.userID == record.studentID }
+                val studentDisplayName = if (studentObj != null) "${studentObj.fullName} (${record.studentID})" else "Student ID: ${record.studentID}"
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = studentDisplayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Text(
+                                    text = "Module: ${record.moduleCode} • Absent on ${record.sessionDate}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                            Badge(containerColor = MaterialTheme.colorScheme.error) {
+                                Text("FLAGGED", modifier = Modifier.padding(4.dp))
+                            }
                         }
-                        Badge(containerColor = MaterialTheme.colorScheme.error) {
-                            Text("FLAGGED", modifier = Modifier.padding(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = { /* Contact student */ },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Email,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Send Attendance Notice")
                         }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = { /* Contact student */ },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Email,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Send Attendance Notice")
                     }
                 }
             }
@@ -673,15 +729,37 @@ fun TeacherAttendanceTabView(teacher: Teacher) {
 }
 
 // ------------------- TAB 4: NOTIFICATIONS & BROADCAST POSTER -------------------
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeacherAlertsTabView(teacher: Teacher) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var titleText by remember { mutableStateOf("") }
     var contentText by remember { mutableStateOf("") }
+
+    val targetOptions = remember {
+        listOf(
+            "All Students" to "ALL_STUDENTS",
+            "Just Teachers / Staff" to "ALL_TEACHERS",
+            "COMP5001 Cohort" to "COMP5001",
+            "COMP5002 Cohort" to "COMP5002",
+            "COMP5003 Cohort" to "COMP5003",
+            "COMP5004 Cohort" to "COMP5004",
+            "COMP5005 Cohort" to "COMP5005",
+            "COMP5006 Cohort" to "COMP5006",
+            "COMP5007 Cohort" to "COMP5007"
+        )
+    }
+    var selectedTargetPair by remember { mutableStateOf(targetOptions.first()) }
+    var isDropdownExpanded by remember { mutableStateOf(false) }
+
     val publishedNotifications = UniversityRepository.sampleNotifications
 
     val teacherNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), teacher.userID) {
         publishedNotifications.filter {
-            it.recipientID == teacher.userID || it.recipientID == "ALL"
+            it.recipientID == "ALL" ||
+                    it.recipientID == "ALL_TEACHERS" ||
+                    it.recipientID == teacher.userID ||
+                    teacher.assignedModules.contains(it.recipientID)
         }
     }
 
@@ -697,6 +775,38 @@ fun TeacherAlertsTabView(teacher: Teacher) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
+
+        ExposedDropdownMenuBox(
+            expanded = isDropdownExpanded,
+            onExpandedChange = { isDropdownExpanded = !isDropdownExpanded },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = selectedTargetPair.first,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Broadcast Target Audience") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isDropdownExpanded) },
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth()
+            )
+
+            ExposedDropdownMenu(
+                expanded = isDropdownExpanded,
+                onDismissRequest = { isDropdownExpanded = false }
+            ) {
+                targetOptions.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.first) },
+                        onClick = {
+                            selectedTargetPair = option
+                            isDropdownExpanded = false
+                        }
+                    )
+                }
+            }
+        }
 
         OutlinedTextField(
             value = titleText,
@@ -719,17 +829,24 @@ fun TeacherAlertsTabView(teacher: Teacher) {
         Button(
             onClick = {
                 if (titleText.isNotBlank() && contentText.isNotBlank()) {
+                    val nowMillis = System.currentTimeMillis()
+                    val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                    val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+                    val targetKey = selectedTargetPair.second
                     val newNotice = Notification(
-                        notificationID = "N_${System.currentTimeMillis()}",
-                        recipientID = "ALL",
-                        message = "$titleText - $contentText",
+                        notificationID = "N_$nowMillis",
+                        recipientID = targetKey,
+                        message = "[$titleText] $contentText",
                         category = "ANNOUNCEMENT",
-                        createdAt = "Just now",
+                        createdAt = formattedDateStr,
+                        timestampMillis = nowMillis,
                         isRead = false,
                         isUrgentUnder24h = false
                     )
                     newNotice.dispatchLiveAlert()
                     UniversityRepository.sampleNotifications.add(0, newNotice)
+                    // Persist broadcast alert across app restarts
+                    UniversityRepository.savePersistedData(context)
                     titleText = ""
                     contentText = ""
                 }
@@ -759,13 +876,28 @@ fun TeacherAlertsTabView(teacher: Teacher) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "[${notification.category}] ${notification.message}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                UniversityRepository.sampleNotifications.remove(notification)
+                                UniversityRepository.savePersistedData(context)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete Alert",
+                                tint = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
                     Text(
-                        text = "[${notification.category}] ${notification.message}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = notification.createdAt,
+                        text = notification.getFormattedTime(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -782,6 +914,7 @@ fun TeacherMeetingsTabView(
     meetingsList: List<Meeting>,
     onUpdateMeetings: (List<Meeting>) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var selectedForApproval by remember { mutableStateOf<Meeting?>(null) }
     var approvedDateText by remember { mutableStateOf("") }
     var approvedTimeText by remember { mutableStateOf("") }
@@ -871,16 +1004,24 @@ fun TeacherMeetingsTabView(
                             )
 
                             // Notify Student
+                            val nowMillis = System.currentTimeMillis()
+                            val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                            val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
                             val studentNotification = Notification(
-                                notificationID = "N_${System.currentTimeMillis()}",
+                                notificationID = "N_$nowMillis",
                                 recipientID = meeting.studentID,
                                 message = "Meeting ACCEPTED: ${teacher.fullName} confirmed your meeting for $confirmedTimeStr in $approvedBuildingText, $approvedRoomText.",
                                 category = "MEETING",
-                                createdAt = "Just now",
+                                createdAt = formattedDateStr,
+                                timestampMillis = nowMillis,
                                 isRead = false,
                                 isUrgentUnder24h = true
                             )
                             UniversityRepository.sampleNotifications.add(0, studentNotification)
+
+                            // Save persisted data across app restarts
+                            UniversityRepository.savePersistedData(context)
 
                             onUpdateMeetings(meetingsList.toList())
                             selectedForApproval = null
@@ -955,16 +1096,24 @@ fun TeacherMeetingsTabView(
                                     teacher.declineMeeting(meeting)
 
                                     // Notify Student of Decline
+                                    val nowMillis = System.currentTimeMillis()
+                                    val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                                    val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
                                     val studentNotification = Notification(
-                                        notificationID = "N_${System.currentTimeMillis()}",
+                                        notificationID = "N_$nowMillis",
                                         recipientID = meeting.studentID,
                                         message = "Meeting DECLINED: Your meeting request to ${teacher.fullName} was not accepted.",
                                         category = "MEETING",
-                                        createdAt = "Just now",
+                                        createdAt = formattedDateStr,
+                                        timestampMillis = nowMillis,
                                         isRead = false,
                                         isUrgentUnder24h = false
                                     )
                                     UniversityRepository.sampleNotifications.add(0, studentNotification)
+
+                                    // Save persisted data across app restarts
+                                    UniversityRepository.savePersistedData(context)
 
                                     onUpdateMeetings(meetingsList.toList())
                                 },

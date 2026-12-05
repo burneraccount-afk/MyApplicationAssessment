@@ -37,6 +37,7 @@ fun StudentDashboardScreen(
     onLogout: () -> Unit,
     student: Student = UniversityRepository.sampleStudent
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var selectedTab by remember { mutableStateOf(StudentTab.HOME) }
     var isMenuExpanded by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(student.notificationsEnabled) }
@@ -86,10 +87,11 @@ fun StudentDashboardScreen(
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             Switch(
-                                checked = isDarkTheme,
+                                checked = student.darkModeEnabled,
                                 onCheckedChange = {
                                     student.toggleDarkMode()
-                                    onToggleDarkTheme(it)
+                                    UniversityRepository.savePersistedData(context)
+                                    onToggleDarkTheme(student.darkModeEnabled)
                                 }
                             )
                         }
@@ -624,8 +626,22 @@ fun AlertsTabView(
     isNotificationsEnabled: Boolean,
     notifications: List<Notification>
 ) {
-    val studentNotifications = notifications.filter {
-        it.recipientID == student.userID || it.recipientID == "ALL"
+    val studentNotifications = remember(notifications.size, notifications.toList(), student.userID, student.courseCode) {
+        val course = student.courseCode.lowercase()
+        notifications.filter { notification ->
+            val recipient = notification.recipientID
+            when {
+                recipient == "ALL" || recipient == "ALL_STUDENTS" || recipient == student.userID -> true
+                recipient == "ALL_TEACHERS" -> false
+                course.contains("software engineering") && recipient in listOf("COMP5001", "COMP5002", "COMP5005") -> true
+                course.contains("cybersecurity") && recipient in listOf("COMP5004", "COMP5001", "COMP5003") -> true
+                course.contains("data science") && recipient in listOf("COMP5003", "COMP5006") -> true
+                course.contains("artificial intelligence") && recipient in listOf("COMP5006", "COMP5001") -> true
+                course.contains("web development") && recipient in listOf("COMP5007", "COMP5003") -> true
+                course.contains("computer science") && recipient in listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004") -> true
+                else -> false
+            }
+        }
     }
 
     Column(
@@ -673,6 +689,7 @@ fun AlertsTabView(
                 color = MaterialTheme.colorScheme.outline
             )
         } else {
+            val context = androidx.compose.ui.platform.LocalContext.current
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -694,15 +711,23 @@ fun AlertsTabView(
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (notification.isUrgentUnder24h) {
-                                    Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                        Text("URGENT", modifier = Modifier.padding(4.dp))
+                                IconButton(
+                                    onClick = {
+                                        UniversityRepository.sampleNotifications.remove(notification)
+                                        UniversityRepository.savePersistedData(context)
                                     }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete Alert",
+                                        tint = if (notification.isUrgentUnder24h) MaterialTheme.colorScheme.onErrorContainer
+                                        else MaterialTheme.colorScheme.outline
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = notification.createdAt,
+                                text = notification.getFormattedTime(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
@@ -721,6 +746,7 @@ fun MeetingsTabView(
     meetingsList: List<Meeting>,
     onRequestNewMeeting: (Meeting) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var teacherIdInput by remember { mutableStateOf("") }
     var preferredTimeInput by remember { mutableStateOf("") }
     var requestError by remember { mutableStateOf<String?>(null) }
@@ -792,7 +818,7 @@ fun MeetingsTabView(
         OutlinedTextField(
             value = preferredTimeInput,
             onValueChange = { preferredTimeInput = it },
-            label = { Text("Preferred Date & Time") },
+            label = { Text("Preferred Date & Time (Optional)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -847,7 +873,7 @@ fun MeetingsTabView(
 
         Button(
             onClick = {
-                if (teacherIdInput.isNotBlank() && preferredTimeInput.isNotBlank()) {
+                if (teacherIdInput.isNotBlank()) {
                     val query = teacherIdInput.trim().lowercase()
                     val targetTeacher = UniversityRepository.loadedTeachers.find {
                         it.userID.equals(query, ignoreCase = true) ||
@@ -860,22 +886,31 @@ fun MeetingsTabView(
                         requestSuccess = null
                     } else {
                         requestError = null
+                        val timeStr = if (preferredTimeInput.isBlank()) "To be arranged with tutor" else preferredTimeInput
                         val newMeeting = student.requestMeeting(
                             teacherID = targetTeacher.userID,
-                            preferredDateTime = preferredTimeInput
+                            preferredDateTime = timeStr
                         )
                         onRequestNewMeeting(newMeeting)
 
+                        val nowMillis = System.currentTimeMillis()
+                        val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                        val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
                         val teacherNotification = Notification(
-                            notificationID = "N_${System.currentTimeMillis()}",
+                            notificationID = "N_$nowMillis",
                             recipientID = targetTeacher.userID,
-                            message = "New Meeting Request from ${student.fullName} (${student.userID}) for $preferredTimeInput",
+                            message = "New Meeting Request from ${student.fullName} (${student.userID}) ($timeStr)",
                             category = "MEETING",
-                            createdAt = "Just now",
+                            createdAt = formattedDateStr,
+                            timestampMillis = nowMillis,
                             isRead = false,
                             isUrgentUnder24h = true
                         )
                         UniversityRepository.sampleNotifications.add(0, teacherNotification)
+
+                        // Save persisted state across restarts
+                        UniversityRepository.savePersistedData(context)
 
                         requestSuccess = "Meeting request sent to ${targetTeacher.fullName} (${targetTeacher.userID})!"
                         teacherIdInput = ""
@@ -883,7 +918,7 @@ fun MeetingsTabView(
                     }
                 }
             },
-            enabled = teacherIdInput.isNotBlank() && preferredTimeInput.isNotBlank(),
+            enabled = teacherIdInput.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(
