@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,11 +23,11 @@ import com.example.myapplicationassessment.model.*
 import com.example.myapplicationassessment.repository.UniversityRepository
 
 enum class TeacherTab(val title: String) {
-    HOME("Home"),
-    LECTURES("Lectures"),
-    ATTENDANCE("Attendance"),
-    ALERTS("Alerts"),
-    MEETINGS("Meetings")
+    HOME("Teacher Dashboard"),
+    LECTURES("Timetable Management"),
+    ATTENDANCE("Class Attendance"),
+    ALERTS("Broadcast Alerts"),
+    MEETINGS("Meeting Approvals")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,7 +38,7 @@ fun TeacherDashboardScreen(
     onLogout: () -> Unit,
     teacher: Teacher = UniversityRepository.sampleTeacher
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(TeacherTab.HOME) }
     var isMenuExpanded by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(teacher.notificationsEnabled) }
@@ -401,13 +402,16 @@ fun TeacherHomeTabView(
 }
 
 // ------------------- TAB 2: LECTURES & MANAGEMENT (Teacher-Specific) -------------------
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeacherLecturesTabView(
     teacher: Teacher,
     sessionsList: List<TutorialLecture>,
     onUpdateSessions: (List<TutorialLecture>) -> Unit
 ) {
-    val teacherSessions = remember(sessionsList, teacher.assignedModules) {
+    val context = LocalContext.current
+
+    val teacherSessions = remember(sessionsList.size, sessionsList.toList(), teacher.assignedModules) {
         sessionsList.filter { teacher.assignedModules.contains(it.moduleCode) }
     }
 
@@ -416,28 +420,642 @@ fun TeacherLecturesTabView(
     }
 
     var editingSession by remember { mutableStateOf<TutorialLecture?>(null) }
-    var newTimeText by remember { mutableStateOf("") }
-    var newRoomText by remember { mutableStateOf("") }
+
+    // Class Creation States
+    var isCreatingClass by remember { mutableStateOf(false) }
+    var selectedModule by remember { mutableStateOf(teacher.assignedModules.firstOrNull() ?: "COMP5001") }
+    var sessionType by remember { mutableStateOf("Lecture") }
+    var sessionTitle by remember { mutableStateOf("") }
+
+    val repeatWeeksOptions = remember {
+        (1..10).map { "$it week${if (it > 1) "s" else ""} ${if (it == 1) "(Single Session)" else "(Recurring)"}" }
+    }
+    var repeatWeeksCount by remember { mutableIntStateOf(1) }
+    var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
+
+    val dateOptions = remember {
+        listOf("Today", "Tomorrow", "Monday, Dec 8", "Tuesday, Dec 9", "Wednesday, Dec 10", "Thursday, Dec 11", "Friday, Dec 12")
+    }
+    var selectedDate by remember { mutableStateOf(dateOptions.first()) }
+
+    val startTimeOptions = remember {
+        listOf("9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM")
+    }
+    var selectedStartTime by remember { mutableStateOf("10:00 AM") }
+
+    val endTimeOptions = remember {
+        listOf("10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM")
+    }
+    var selectedEndTime by remember { mutableStateOf("12:00 PM") }
+
+    val buildingRoomsMap = remember {
+        mapOf(
+            "Mellor Building" to listOf("K204", "M101", "M102", "Web Lab 2", "Software Studio 3"),
+            "Beacon Building" to listOf("Tech Lab 4", "AI Lab 1", "B105", "B202"),
+            "Science Building" to listOf("S102", "S201", "Lab S304"),
+            "Cadman Building" to listOf("C101", "C102", "Lecture Theatre 1"),
+            "Ashley Building" to listOf("A101", "A105", "A203")
+        )
+    }
+    var selectedBuilding by remember { mutableStateOf(buildingRoomsMap.keys.first()) }
+    var selectedRoom by remember { mutableStateOf(buildingRoomsMap[selectedBuilding]!!.first()) }
+
+    var creationError by remember { mutableStateOf<String?>(null) }
+
+    var isModuleDropdownExpanded by remember { mutableStateOf(false) }
+    var isTypeDropdownExpanded by remember { mutableStateOf(false) }
+    var isStartTimeDropdownExpanded by remember { mutableStateOf(false) }
+    var isEndTimeDropdownExpanded by remember { mutableStateOf(false) }
+    var isBuildingDropdownExpanded by remember { mutableStateOf(false) }
+    var isRoomDropdownExpanded by remember { mutableStateOf(false) }
+
+    val sessionTypes = listOf("Lecture", "Tutorial", "Lab Session", "Seminar")
+
+    // Class Creation Dialog
+    if (isCreatingClass) {
+        AlertDialog(
+            onDismissRequest = {
+                isCreatingClass = false
+                creationError = null
+            },
+            title = { Text("Schedule New Lecture / Class") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Module Selector Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isModuleDropdownExpanded,
+                        onExpandedChange = { isModuleDropdownExpanded = !isModuleDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedModule,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Select Module Code") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isModuleDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isModuleDropdownExpanded,
+                            onDismissRequest = { isModuleDropdownExpanded = false }
+                        ) {
+                            teacher.assignedModules.forEach { module ->
+                                DropdownMenuItem(
+                                    text = { Text(module) },
+                                    onClick = {
+                                        selectedModule = module
+                                        isModuleDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Session Type Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isTypeDropdownExpanded,
+                        onExpandedChange = { isTypeDropdownExpanded = !isTypeDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = sessionType,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Session Type") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isTypeDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isTypeDropdownExpanded,
+                            onDismissRequest = { isTypeDropdownExpanded = false }
+                        ) {
+                            sessionTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(type) },
+                                    onClick = {
+                                        sessionType = type
+                                        isTypeDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = sessionTitle,
+                        onValueChange = {
+                            sessionTitle = it
+                            creationError = null
+                        },
+                        label = { Text("Lecture Title (e.g. Mobile App Architecture)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    // Material 3 DatePicker Trigger for Schedule Class
+                    var showScheduleDatePicker by remember { mutableStateOf(false) }
+                    if (showScheduleDatePicker) {
+                        val scheduleDatePickerState = rememberDatePickerState()
+                        DatePickerDialog(
+                            onDismissRequest = { showScheduleDatePicker = false },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        val millis = scheduleDatePickerState.selectedDateMillis
+                                        if (millis != null) {
+                                            val sdf = java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault())
+                                            selectedDate = sdf.format(java.util.Date(millis))
+                                        }
+                                        showScheduleDatePicker = false
+                                    }
+                                ) {
+                                    Text("OK")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showScheduleDatePicker = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        ) {
+                            DatePicker(state = scheduleDatePickerState)
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = selectedDate,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Session Date (Tap Calendar Icon)") },
+                        trailingIcon = {
+                            IconButton(onClick = { showScheduleDatePicker = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = "Pick Date",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Start Time Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isStartTimeDropdownExpanded,
+                        onExpandedChange = { isStartTimeDropdownExpanded = !isStartTimeDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedStartTime,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Start Time") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isStartTimeDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isStartTimeDropdownExpanded,
+                            onDismissRequest = { isStartTimeDropdownExpanded = false }
+                        ) {
+                            startTimeOptions.forEach { time ->
+                                DropdownMenuItem(
+                                    text = { Text(time) },
+                                    onClick = {
+                                        selectedStartTime = time
+                                        isStartTimeDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // End Time Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isEndTimeDropdownExpanded,
+                        onExpandedChange = { isEndTimeDropdownExpanded = !isEndTimeDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedEndTime,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("End Time") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isEndTimeDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isEndTimeDropdownExpanded,
+                            onDismissRequest = { isEndTimeDropdownExpanded = false }
+                        ) {
+                            endTimeOptions.forEach { time ->
+                                DropdownMenuItem(
+                                    text = { Text(time) },
+                                    onClick = {
+                                        selectedEndTime = time
+                                        isEndTimeDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Building Name Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isBuildingDropdownExpanded,
+                        onExpandedChange = { isBuildingDropdownExpanded = !isBuildingDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedBuilding,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Building Location") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isBuildingDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isBuildingDropdownExpanded,
+                            onDismissRequest = { isBuildingDropdownExpanded = false }
+                        ) {
+                            buildingRoomsMap.keys.forEach { bldg ->
+                                DropdownMenuItem(
+                                    text = { Text(bldg) },
+                                    onClick = {
+                                        selectedBuilding = bldg
+                                        selectedRoom = buildingRoomsMap[bldg]?.firstOrNull() ?: "K204"
+                                        isBuildingDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Room Number Dropdown (Dynamic based on selected building)
+                    ExposedDropdownMenuBox(
+                        expanded = isRoomDropdownExpanded,
+                        onExpandedChange = { isRoomDropdownExpanded = !isRoomDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedRoom,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Valid Room Number") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRoomDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isRoomDropdownExpanded,
+                            onDismissRequest = { isRoomDropdownExpanded = false }
+                        ) {
+                            (buildingRoomsMap[selectedBuilding] ?: emptyList()).forEach { rm ->
+                                DropdownMenuItem(
+                                    text = { Text(rm) },
+                                    onClick = {
+                                        selectedRoom = rm
+                                        isRoomDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Repeat Duration Dropdown (Up to 10 Weeks)
+                    var isRepeatWeeksDropdownExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = isRepeatWeeksDropdownExpanded,
+                        onExpandedChange = { isRepeatWeeksDropdownExpanded = !isRepeatWeeksDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = repeatWeeksOptions[repeatWeeksCount - 1],
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Repeat Weekly Duration") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRepeatWeeksDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isRepeatWeeksDropdownExpanded,
+                            onDismissRequest = { isRepeatWeeksDropdownExpanded = false }
+                        ) {
+                            repeatWeeksOptions.forEachIndexed { index, optionLabel ->
+                                DropdownMenuItem(
+                                    text = { Text(optionLabel) },
+                                    onClick = {
+                                        repeatWeeksCount = index + 1
+                                        isRepeatWeeksDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (creationError != null) {
+                        Text(
+                            text = creationError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (sessionTitle.isBlank()) {
+                            creationError = "Please enter a valid lecture title."
+                        } else {
+                            val baseMillis = selectedDateMillis ?: System.currentTimeMillis()
+                            val sdfDate = java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault())
+
+                            for (w in 0 until repeatWeeksCount) {
+                                val weekMillis = baseMillis + (w * 7 * 24 * 60 * 60 * 1000L)
+                                val weekDateStr = if (selectedDateMillis != null) sdfDate.format(java.util.Date(weekMillis)) else if (w == 0) selectedDate else "Week ${w + 1}"
+                                val startTimeStr = "$weekDateStr @ $selectedStartTime"
+                                val endTimeStr = "$weekDateStr @ $selectedEndTime"
+
+                                val newSession = TutorialLecture(
+                                    sessionID = "S_${System.currentTimeMillis()}_$w",
+                                    moduleCode = selectedModule,
+                                    title = if (repeatWeeksCount > 1) "$sessionTitle (Wk ${w + 1})" else sessionTitle,
+                                    type = sessionType,
+                                    startTime = startTimeStr,
+                                    endTime = endTimeStr,
+                                    roomNumber = selectedRoom,
+                                    buildingName = selectedBuilding,
+                                    status = "SCHEDULED"
+                                )
+                                teacher.setTutorialLecture(newSession)
+                                UniversityRepository.sampleSessions.add(0, newSession)
+                            }
+
+                            // Dispatch alert to module cohort
+                            val nowMillis = System.currentTimeMillis()
+                            val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                            val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
+                            val seriesMsg = if (repeatWeeksCount > 1) {
+                                "New $sessionType Series Scheduled: [$selectedModule] $sessionTitle ($repeatWeeksCount-Week Series starting $selectedDate) in Room $selectedRoom, $selectedBuilding"
+                            } else {
+                                "New $sessionType Scheduled: [$selectedModule] $sessionTitle on $selectedDate @ $selectedStartTime in Room $selectedRoom, $selectedBuilding"
+                            }
+
+                            val studentNotification = Notification(
+                                notificationID = "N_$nowMillis",
+                                recipientID = selectedModule,
+                                message = seriesMsg,
+                                category = "LECTURE",
+                                createdAt = formattedDateStr,
+                                timestampMillis = nowMillis,
+                                isRead = false,
+                                isUrgentUnder24h = true
+                            )
+                            UniversityRepository.sampleNotifications.add(0, studentNotification)
+                            UniversityRepository.savePersistedData(context)
+
+                            onUpdateSessions(UniversityRepository.sampleSessions.toList())
+                            isCreatingClass = false
+                            sessionTitle = ""
+                            repeatWeeksCount = 1
+                            creationError = null
+                        }
+                    }
+                ) {
+                    Text("Create & Publish Class")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        isCreatingClass = false
+                        creationError = null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    var rescheduleDate by remember { mutableStateOf(dateOptions.first()) }
+    var rescheduleTime by remember { mutableStateOf(startTimeOptions.first()) }
+    var rescheduleEndTime by remember { mutableStateOf(endTimeOptions[2]) }
+    var rescheduleBuilding by remember { mutableStateOf(buildingRoomsMap.keys.first()) }
+    var rescheduleRoom by remember { mutableStateOf(buildingRoomsMap[rescheduleBuilding]!!.first()) }
+
+    var isRescheduleTimeExpanded by remember { mutableStateOf(false) }
+    var isRescheduleEndTimeExpanded by remember { mutableStateOf(false) }
+    var isRescheduleBuildingExpanded by remember { mutableStateOf(false) }
+    var isRescheduleRoomExpanded by remember { mutableStateOf(false) }
 
     if (editingSession != null) {
         AlertDialog(
             onDismissRequest = { editingSession = null },
-            title = { Text("Reschedule Session (Teacher Domain)") },
+            title = { Text("Reschedule Session") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Modifying: ${editingSession?.moduleCode} ${editingSession?.type}")
-                    OutlinedTextField(
-                        value = newTimeText,
-                        onValueChange = { newTimeText = it },
-                        label = { Text("New Date & Time") },
-                        singleLine = true
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Modifying: ${editingSession?.moduleCode} ${editingSession?.type} - ${editingSession?.title}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
+
+                    // Material 3 DatePicker Trigger for Reschedule
+                    var showRescheduleDatePicker by remember { mutableStateOf(false) }
+                    if (showRescheduleDatePicker) {
+                        val rescheduleDatePickerState = rememberDatePickerState()
+                        DatePickerDialog(
+                            onDismissRequest = { showRescheduleDatePicker = false },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        val millis = rescheduleDatePickerState.selectedDateMillis
+                                        if (millis != null) {
+                                            val sdf = java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault())
+                                            rescheduleDate = sdf.format(java.util.Date(millis))
+                                        }
+                                        showRescheduleDatePicker = false
+                                    }
+                                ) {
+                                    Text("OK")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showRescheduleDatePicker = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        ) {
+                            DatePicker(state = rescheduleDatePickerState)
+                        }
+                    }
+
                     OutlinedTextField(
-                        value = newRoomText,
-                        onValueChange = { newRoomText = it },
-                        label = { Text("New Room Number") },
-                        singleLine = true
+                        value = rescheduleDate,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("New Session Date (Tap Calendar Icon)") },
+                        trailingIcon = {
+                            IconButton(onClick = { showRescheduleDatePicker = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = "Pick Reschedule Date",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    // Start Time Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isRescheduleTimeExpanded,
+                        onExpandedChange = { isRescheduleTimeExpanded = !isRescheduleTimeExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = rescheduleTime,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("New Start Time") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRescheduleTimeExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isRescheduleTimeExpanded,
+                            onDismissRequest = { isRescheduleTimeExpanded = false }
+                        ) {
+                            startTimeOptions.forEach { time ->
+                                DropdownMenuItem(
+                                    text = { Text(time) },
+                                    onClick = {
+                                        rescheduleTime = time
+                                        isRescheduleTimeExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // End Time Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isRescheduleEndTimeExpanded,
+                        onExpandedChange = { isRescheduleEndTimeExpanded = !isRescheduleEndTimeExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = rescheduleEndTime,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("New End Time") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRescheduleEndTimeExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isRescheduleEndTimeExpanded,
+                            onDismissRequest = { isRescheduleEndTimeExpanded = false }
+                        ) {
+                            endTimeOptions.forEach { time ->
+                                DropdownMenuItem(
+                                    text = { Text(time) },
+                                    onClick = {
+                                        rescheduleEndTime = time
+                                        isRescheduleEndTimeExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Building Location Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = isRescheduleBuildingExpanded,
+                        onExpandedChange = { isRescheduleBuildingExpanded = !isRescheduleBuildingExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = rescheduleBuilding,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("New Building Location") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRescheduleBuildingExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isRescheduleBuildingExpanded,
+                            onDismissRequest = { isRescheduleBuildingExpanded = false }
+                        ) {
+                            buildingRoomsMap.keys.forEach { bldg ->
+                                DropdownMenuItem(
+                                    text = { Text(bldg) },
+                                    onClick = {
+                                        rescheduleBuilding = bldg
+                                        rescheduleRoom = buildingRoomsMap[bldg]?.firstOrNull() ?: "K204"
+                                        isRescheduleBuildingExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Room Number Dropdown (Dynamic based on selected building)
+                    ExposedDropdownMenuBox(
+                        expanded = isRescheduleRoomExpanded,
+                        onExpandedChange = { isRescheduleRoomExpanded = !isRescheduleRoomExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = rescheduleRoom,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("New Valid Room Number") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRescheduleRoomExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isRescheduleRoomExpanded,
+                            onDismissRequest = { isRescheduleRoomExpanded = false }
+                        ) {
+                            (buildingRoomsMap[rescheduleBuilding] ?: emptyList()).forEach { rm ->
+                                DropdownMenuItem(
+                                    text = { Text(rm) },
+                                    onClick = {
+                                        rescheduleRoom = rm
+                                        isRescheduleRoomExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -445,12 +1063,44 @@ fun TeacherLecturesTabView(
                     onClick = {
                         val session = editingSession
                         if (session != null) {
-                            teacher.editTutorialLecture(
-                                session = session,
-                                dateTime = if (newTimeText.isNotBlank()) newTimeText else session.startTime,
-                                room = if (newRoomText.isNotBlank()) newRoomText else session.roomNumber
+                            val newStartTimeStr = "$rescheduleDate @ $rescheduleTime"
+                            val newEndTimeStr = "$rescheduleDate @ $rescheduleEndTime"
+                            val index = UniversityRepository.sampleSessions.indexOfFirst { it.sessionID == session.sessionID }
+                            val updatedSession = session.copy(
+                                startTime = newStartTimeStr,
+                                endTime = newEndTimeStr,
+                                roomNumber = rescheduleRoom,
+                                buildingName = rescheduleBuilding,
+                                status = "RESCHEDULED"
                             )
-                            onUpdateSessions(sessionsList.toList())
+                            if (index != -1) {
+                                UniversityRepository.sampleSessions[index] = updatedSession
+                            }
+                            teacher.editTutorialLecture(
+                                session = updatedSession,
+                                dateTime = newStartTimeStr,
+                                room = rescheduleRoom
+                            )
+
+                            // Dispatch automated reschedule alert to module cohort
+                            val nowMillis = System.currentTimeMillis()
+                            val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                            val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
+                            val rescheduleNotice = Notification(
+                                notificationID = "N_$nowMillis",
+                                recipientID = updatedSession.moduleCode,
+                                message = "Lecture Rescheduled: [${updatedSession.moduleCode}] ${updatedSession.title} moved to $newStartTimeStr in Room $rescheduleRoom, $rescheduleBuilding (by ${teacher.fullName})",
+                                category = "LECTURE",
+                                createdAt = formattedDateStr,
+                                timestampMillis = nowMillis,
+                                isRead = false,
+                                isUrgentUnder24h = true
+                            )
+                            UniversityRepository.sampleNotifications.add(0, rescheduleNotice)
+                            UniversityRepository.savePersistedData(context)
+
+                            onUpdateSessions(UniversityRepository.sampleSessions.toList())
                         }
                         editingSession = null
                     }
@@ -474,16 +1124,35 @@ fun TeacherLecturesTabView(
     ) {
         item {
             Column {
-                Text(
-                    text = "Teaching Timetable for ${teacher.fullName}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Assigned Modules: ${teacher.assignedModules.joinToString(", ")}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Teaching Timetable for ${teacher.fullName}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Assigned Modules: ${teacher.assignedModules.joinToString(", ")}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                    Button(
+                        onClick = { isCreatingClass = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Schedule Class")
+                    }
+                }
             }
         }
 
@@ -556,7 +1225,7 @@ fun TeacherLecturesTabView(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Management Controls: Cancel & Reschedule via Teacher domain
+                    // Management Controls: Reschedule & Remove via Teacher domain
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -564,8 +1233,12 @@ fun TeacherLecturesTabView(
                         OutlinedButton(
                             onClick = {
                                 editingSession = session
-                                newTimeText = session.startTime
-                                newRoomText = session.roomNumber
+                                rescheduleDate = dateOptions.first()
+                                rescheduleTime = startTimeOptions.first()
+                                val matchedBldg = buildingRoomsMap.keys.find { session.buildingName.contains(it, ignoreCase = true) } ?: buildingRoomsMap.keys.first()
+                                rescheduleBuilding = matchedBldg
+                                val roomOpts = buildingRoomsMap[matchedBldg] ?: emptyList()
+                                rescheduleRoom = roomOpts.find { session.roomNumber.contains(it, ignoreCase = true) } ?: roomOpts.firstOrNull() ?: "K204"
                             },
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
@@ -580,24 +1253,19 @@ fun TeacherLecturesTabView(
 
                         Button(
                             onClick = {
-                                if (isCancelled) {
-                                    session.status = "SCHEDULED"
-                                } else {
-                                    teacher.cancelTutorialLecture(session)
-                                }
-                                onUpdateSessions(sessionsList.toList())
+                                UniversityRepository.sampleSessions.remove(session)
+                                UniversityRepository.savePersistedData(context)
+                                onUpdateSessions(UniversityRepository.sampleSessions.toList())
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isCancelled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                            )
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
                             Icon(
-                                imageVector = if (isCancelled) Icons.Default.Restore else Icons.Default.Cancel,
+                                imageVector = Icons.Default.Delete,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (isCancelled) "Restore" else "Cancel Class")
+                            Text("Remove")
                         }
                     }
                 }
@@ -732,7 +1400,7 @@ fun TeacherAttendanceTabView(teacher: Teacher) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeacherAlertsTabView(teacher: Teacher) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var titleText by remember { mutableStateOf("") }
     var contentText by remember { mutableStateOf("") }
 
@@ -756,10 +1424,12 @@ fun TeacherAlertsTabView(teacher: Teacher) {
 
     val teacherNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), teacher.userID) {
         publishedNotifications.filter {
-            it.recipientID == "ALL" ||
+            val isTargeted = it.recipientID == "ALL" ||
                     it.recipientID == "ALL_TEACHERS" ||
                     it.recipientID == teacher.userID ||
                     teacher.assignedModules.contains(it.recipientID)
+            val isSelfReschedule = it.message.contains("by ${teacher.fullName}")
+            isTargeted && !isSelfReschedule
         }
     }
 
@@ -914,7 +1584,7 @@ fun TeacherMeetingsTabView(
     meetingsList: List<Meeting>,
     onUpdateMeetings: (List<Meeting>) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var selectedForApproval by remember { mutableStateOf<Meeting?>(null) }
     var approvedDateText by remember { mutableStateOf("") }
     var approvedTimeText by remember { mutableStateOf("") }

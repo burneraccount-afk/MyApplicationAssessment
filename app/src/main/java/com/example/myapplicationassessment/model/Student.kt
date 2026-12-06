@@ -19,7 +19,7 @@ class Student(
     notificationsEnabled = notificationsEnabled
 ) {
     fun viewLecturesTutorialsSoonestFirst(allSessions: List<TutorialLecture>): List<TutorialLecture> {
-        return allSessions.sortedBy { it.startTime }
+        return allSessions.sortedBy { it.getChronologicalScore() }
     }
 
     fun loadCachedSchedule(allSessions: List<TutorialLecture>): List<TutorialLecture> {
