@@ -570,6 +570,7 @@ fun TeacherLecturesTabView(
                                     onClick = {
                                         val millis = scheduleDatePickerState.selectedDateMillis
                                         if (millis != null) {
+                                            selectedDateMillis = millis
                                             val sdf = java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault())
                                             selectedDate = sdf.format(java.util.Date(millis))
                                         }
@@ -784,7 +785,7 @@ fun TeacherLecturesTabView(
                             creationError = "Please enter a valid lecture title."
                         } else {
                             val baseMillis = selectedDateMillis ?: System.currentTimeMillis()
-                            val sdfDate = java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault())
+                            val sdfDate = java.text.SimpleDateFormat("EEE, MMM d, yyyy", java.util.Locale.getDefault())
 
                             for (w in 0 until repeatWeeksCount) {
                                 val weekMillis = baseMillis + (w * 7 * 24 * 60 * 60 * 1000L)
@@ -1586,11 +1587,90 @@ fun TeacherMeetingsTabView(
 ) {
     val context = LocalContext.current
     var selectedForApproval by remember { mutableStateOf<Meeting?>(null) }
+    var selectedForDecline by remember { mutableStateOf<Meeting?>(null) }
+    var declineReasonText by remember { mutableStateOf("") }
+
     var approvedDateText by remember { mutableStateOf("") }
     var approvedTimeText by remember { mutableStateOf("") }
     var approvedBuildingText by remember { mutableStateOf("") }
     var approvedRoomText by remember { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    // Decline Confirmation Dialog
+    if (selectedForDecline != null) {
+        AlertDialog(
+            onDismissRequest = {
+                selectedForDecline = null
+                declineReasonText = ""
+            },
+            title = { Text("Decline Meeting Request") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Student ID: ${selectedForDecline?.studentID}")
+                    Text("Requested Time: ${selectedForDecline?.requestedDateTime}")
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    OutlinedTextField(
+                        value = declineReasonText,
+                        onValueChange = { declineReasonText = it },
+                        label = { Text("Reason for Declining (Optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val meeting = selectedForDecline
+                        if (meeting != null) {
+                            teacher.declineMeeting(meeting)
+
+                            val index = UniversityRepository.sampleMeetings.indexOfFirst { it.meetingID == meeting.meetingID }
+                            val updatedMeeting = meeting.copy(approvalStatus = "DECLINED")
+                            if (index != -1) {
+                                UniversityRepository.sampleMeetings[index] = updatedMeeting
+                            }
+
+                            // Notify Student
+                            val nowMillis = System.currentTimeMillis()
+                            val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                            val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
+                            val reasonSuffix = if (declineReasonText.isNotBlank()) " Reason: $declineReasonText" else ""
+                            val studentNotification = Notification(
+                                notificationID = "N_$nowMillis",
+                                recipientID = meeting.studentID,
+                                message = "Meeting DECLINED: Your meeting request to ${teacher.fullName} for ${meeting.requestedDateTime} was declined.$reasonSuffix",
+                                category = "MEETING",
+                                createdAt = formattedDateStr,
+                                timestampMillis = nowMillis,
+                                isRead = false,
+                                isUrgentUnder24h = false
+                            )
+                            UniversityRepository.sampleNotifications.add(0, studentNotification)
+                            UniversityRepository.savePersistedData(context)
+
+                            onUpdateMeetings(UniversityRepository.sampleMeetings.toList())
+                            selectedForDecline = null
+                            declineReasonText = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Confirm Decline & Notify Student")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    selectedForDecline = null
+                    declineReasonText = ""
+                }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     if (selectedForApproval != null) {
         AlertDialog(
@@ -1672,6 +1752,17 @@ fun TeacherMeetingsTabView(
                                 dateTime = confirmedTimeStr,
                                 room = approvedRoomText
                             )
+
+                            val index = UniversityRepository.sampleMeetings.indexOfFirst { it.meetingID == meeting.meetingID }
+                            val updatedMeeting = meeting.copy(
+                                approvalStatus = "APPROVED",
+                                confirmedDateTime = confirmedTimeStr,
+                                roomNumber = approvedRoomText,
+                                buildingName = approvedBuildingText
+                            )
+                            if (index != -1) {
+                                UniversityRepository.sampleMeetings[index] = updatedMeeting
+                            }
 
                             // Notify Student
                             val nowMillis = System.currentTimeMillis()
@@ -1763,29 +1854,8 @@ fun TeacherMeetingsTabView(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    teacher.declineMeeting(meeting)
-
-                                    // Notify Student of Decline
-                                    val nowMillis = System.currentTimeMillis()
-                                    val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
-                                    val formattedDateStr = sdf.format(java.util.Date(nowMillis))
-
-                                    val studentNotification = Notification(
-                                        notificationID = "N_$nowMillis",
-                                        recipientID = meeting.studentID,
-                                        message = "Meeting DECLINED: Your meeting request to ${teacher.fullName} was not accepted.",
-                                        category = "MEETING",
-                                        createdAt = formattedDateStr,
-                                        timestampMillis = nowMillis,
-                                        isRead = false,
-                                        isUrgentUnder24h = false
-                                    )
-                                    UniversityRepository.sampleNotifications.add(0, studentNotification)
-
-                                    // Save persisted data across app restarts
-                                    UniversityRepository.savePersistedData(context)
-
-                                    onUpdateMeetings(meetingsList.toList())
+                                    selectedForDecline = meeting
+                                    declineReasonText = ""
                                 },
                                 modifier = Modifier.padding(end = 8.dp)
                             ) {
@@ -1794,7 +1864,7 @@ fun TeacherMeetingsTabView(
                             Button(
                                 onClick = {
                                     selectedForApproval = meeting
-                                    approvedDateText = "Dec 6, 2026"
+                                    approvedDateText = "Dec 8, 2026"
                                     approvedTimeText = "2:30 PM"
                                     approvedBuildingText = meeting.buildingName
                                     approvedRoomText = meeting.roomNumber

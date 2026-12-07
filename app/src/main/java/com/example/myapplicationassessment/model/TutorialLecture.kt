@@ -15,30 +15,72 @@ data class TutorialLecture(
     var status: String = "SCHEDULED"
 ) {
     fun getChronologicalScore(): Long {
-        val raw = startTime.lowercase().trim()
+        val raw = startTime.trim()
 
-        // 1. Determine Date Rank
-        val dateRank = when {
-            raw.contains("today") -> 0
-            raw.contains("tomorrow") -> 1
-            raw.contains("dec 4") -> 2
-            raw.contains("dec 5") -> 3
-            raw.contains("dec 6") -> 4
-            raw.contains("dec 8") || raw.contains("mon, dec 8") -> 5
-            raw.contains("dec 9") || raw.contains("tue, dec 9") -> 6
-            raw.contains("dec 10") || raw.contains("wed, dec 10") -> 7
-            raw.contains("dec 11") || raw.contains("thu, dec 11") -> 8
-            raw.contains("dec 12") || raw.contains("fri, dec 12") -> 9
+        // Extract Date Part and Time Part
+        val parts = raw.split("@")
+        val datePart = parts[0].trim().lowercase()
+        val timePart = if (parts.size > 1) parts[1].trim() else ""
+
+        var year = 2026
+        var month = 12
+        var day = 6
+
+        val cal = java.util.Calendar.getInstance()
+
+        when {
+            datePart.contains("today") -> {
+                year = cal.get(java.util.Calendar.YEAR)
+                month = cal.get(java.util.Calendar.MONTH) + 1
+                day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+            }
+            datePart.contains("tomorrow") -> {
+                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                year = cal.get(java.util.Calendar.YEAR)
+                month = cal.get(java.util.Calendar.MONTH) + 1
+                day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+            }
             else -> {
-                val dayMatch = Regex("""\b(\d{1,2})\b""").find(raw)
-                val dayNum = dayMatch?.groupValues?.get(1)?.toIntOrNull() ?: 15
-                10 + dayNum
+                // Parse Month
+                when {
+                    datePart.contains("jan") -> month = 1
+                    datePart.contains("feb") -> month = 2
+                    datePart.contains("mar") -> month = 3
+                    datePart.contains("apr") -> month = 4
+                    datePart.contains("may") -> month = 5
+                    datePart.contains("jun") -> month = 6
+                    datePart.contains("jul") -> month = 7
+                    datePart.contains("aug") -> month = 8
+                    datePart.contains("sep") -> month = 9
+                    datePart.contains("oct") -> month = 10
+                    datePart.contains("nov") -> month = 11
+                    datePart.contains("dec") -> month = 12
+                }
+
+                // Parse Day Number
+                val dayMatch = Regex("""\b(\d{1,2})\b""").find(datePart)
+                if (dayMatch != null) {
+                    day = dayMatch.groupValues[1].toIntOrNull() ?: day
+                }
+
+                // Parse Year
+                val yearMatch = Regex("""\b(202\d)\b""").find(datePart)
+                if (yearMatch != null) {
+                    year = yearMatch.groupValues[1].toIntOrNull() ?: year
+                } else {
+                    val currentMonth = cal.get(java.util.Calendar.MONTH) + 1
+                    if (month < currentMonth && currentMonth == 12) {
+                        year = cal.get(java.util.Calendar.YEAR) + 1
+                    } else {
+                        year = cal.get(java.util.Calendar.YEAR)
+                    }
+                }
             }
         }
 
-        // 2. Determine Time of Day (Minutes from midnight)
-        val isPm = raw.contains("pm")
-        val timeMatch = Regex("""(\d{1,2}):(\d{2})""").find(raw)
+        // Parse Time of Day (Minutes from midnight)
+        val isPm = timePart.lowercase().contains("pm")
+        val timeMatch = Regex("""(\d{1,2}):(\d{2})""").find(timePart)
         var minutes = 12 * 60
 
         if (timeMatch != null) {
@@ -53,7 +95,8 @@ data class TutorialLecture(
             minutes = hour * 60 + min
         }
 
-        return (dateRank.toLong() * 10000L) + minutes.toLong()
+        val dayScore = (year * 365) + (month * 31) + day
+        return (dayScore.toLong() * 10000L) + minutes.toLong()
     }
 
     fun saveToDatabase() {
