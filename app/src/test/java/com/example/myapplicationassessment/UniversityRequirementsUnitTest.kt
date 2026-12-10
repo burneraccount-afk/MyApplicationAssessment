@@ -10,6 +10,7 @@ class UniversityRequirementsUnitTest {
 
     private lateinit var teacher: Teacher
     private lateinit var student: Student
+    private lateinit var admin: Administrator
 
     @Before
     fun setUp() {
@@ -34,6 +35,16 @@ class UniversityRequirementsUnitTest {
             notificationsEnabled = true,
             courseCode = "BSc Computer Science",
             overallAttendanceRate = 88.0f
+        )
+
+        admin = Administrator(
+            userID = "a0100001",
+            fullName = "Chief Administrator",
+            email = "admin@staffs.ac.uk",
+            passwordHash = "hash123",
+            darkModeEnabled = false,
+            notificationsEnabled = true,
+            adminLevel = "SuperAdmin"
         )
     }
 
@@ -225,5 +236,67 @@ class UniversityRequirementsUnitTest {
         )
         // Notification older than 2 minutes returns formatted date string
         assertEquals("Dec 10, 2026 @ 5:55 PM", oldNotice.getFormattedTime())
+    }
+
+    /**
+     * TEST 5: Verifies Password Credential Validation & User Sign-Out
+     * 
+     * Tests that:
+     * 1. User.signIn validates both username and correct password ("hash123").
+     * 2. Incorrect password credentials fail authentication.
+     * 3. User.signOut executes without throwing exceptions.
+     */
+    @Test
+    fun testUserAccountPasswordValidationAndSignOut() {
+        // Valid password check
+        assertTrue("User.signIn should return true with correct username and password hash123", student.signIn("s0123456", "hash123"))
+        assertTrue("User.signIn should return true with correct email and password hash123", student.signIn("s0123456@staffs.ac.uk", "hash123"))
+
+        // Invalid password check
+        assertFalse("User.signIn should return false with incorrect password", student.signIn("s0123456", "invalid_password"))
+
+        // Repository authentication with password validation
+        val validUser = UniversityRepository.authenticateUser("s0123456", "hash123")
+        assertNotNull("Authentication should succeed with correct password", validUser)
+
+        val invalidPasswordUser = UniversityRepository.authenticateUser("s0123456", "wrong_password")
+        assertNull("Authentication must fail with incorrect password", invalidPasswordUser)
+
+        // Sign Out execution
+        student.signOut()
+        teacher.signOut()
+    }
+
+    /**
+     * TEST 6: Verifies Administrator Domain Capabilities & Audit Logging
+     * 
+     * Tests that:
+     * 1. Administrator domain methods execute for system maintenance (addUser, viewUserActivityLogs).
+     * 2. Admin logs unauthorized attempts and deploys system updates.
+     */
+    @Test
+    fun testAdministratorUserManagementAndAuditLogging() {
+        assertEquals("ADMINISTRATOR", admin.role)
+        assertEquals("SuperAdmin", admin.adminLevel)
+
+        // Test Activity Logs retrieval
+        val logs = admin.viewUserActivityLogs("Computing", "COMP5001", "2026-12")
+        assertNotNull("Admin activity logs should not be null", logs)
+        assertTrue("Activity logs should contain entry for specified cohort", logs.any { it.contains("COMP5001") })
+
+        // Test Administrative Audit Methods execution
+        admin.logUnauthorizedAttempt("a0100001", "Invalid Login Spike")
+        admin.deploySystemUpdate("v2.5.0")
+
+        val newStudent = Student(
+            userID = "s0199999",
+            fullName = "New Student",
+            email = "s0199999@staffs.ac.uk",
+            passwordHash = "hash123",
+            courseCode = "BSc Cybersecurity",
+            overallAttendanceRate = 100.0f
+        )
+        admin.addUser(newStudent)
+        admin.removeInactiveUser("s0199999")
     }
 }

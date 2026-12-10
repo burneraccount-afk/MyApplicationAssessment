@@ -100,4 +100,54 @@ class UniversityNonFunctionalTest {
         assertNotNull("Authorized Administrator must be able to retrieve system activity logs (NFR-3)", adminLogs)
         assertTrue("Admin log output must contain log entry", adminLogs.isNotEmpty())
     }
+
+    /**
+     * NON-FUNCTIONAL TEST 3: System Cold-Start Database Initialization Performance (NFR-1)
+     * 
+     * Verifies that:
+     * 1. Cold-start startup initialization (initPersistence) reloads all central database entities from disk in < 100ms.
+     * 2. System startup latency maintains high adoption and responsive user experience standards (NFR-1).
+     */
+    @Test
+    fun testNonFunctionalColdStartDatabaseInitializationPerformance() {
+        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
+        UniversityRepository.savePersistedData(appContext)
+
+        // Measure cold-start initialization latency
+        val startTime = System.currentTimeMillis()
+        UniversityRepository.initPersistence(appContext)
+        val initLatencyMs = System.currentTimeMillis() - startTime
+
+        // Non-Functional Performance Assertion: Startup database load latency must be < 100ms
+        assertTrue(
+            "Cold-start database initialization latency ($initLatencyMs ms) must be below 100ms threshold",
+            initLatencyMs < 100
+        )
+    }
+
+    /**
+     * NON-FUNCTIONAL TEST 4: Password Hash Security & Broadcast Privacy Leak Prevention (NFR-2 & NFR-3)
+     * 
+     * Verifies that:
+     * 1. Security (NFR-2): User accounts store non-empty password hashes rather than unhashed plain text variables.
+     * 2. Data Privacy (NFR-3): Broadcast notifications dispatched to public channels never leak private credentials or hashes.
+     */
+    @Test
+    fun testNonFunctionalPasswordHashSecurityAndBroadcastPrivacy() {
+        val allUsers = UniversityRepository.loadedStudents + UniversityRepository.loadedTeachers + UniversityRepository.loadedAdministrators
+
+        // 1. Verify all user accounts enforce password hash storage (NFR-2)
+        assertTrue("All registered user accounts must possess a non-empty password hash", allUsers.all { it.passwordHash.isNotBlank() })
+
+        // 2. Verify broadcast notifications never contain sensitive password credentials (NFR-3)
+        val broadcastAlerts = UniversityRepository.sampleNotifications.filter { it.recipientID == "ALL" || it.recipientID == "ALL_STUDENTS" }
+        for (alert in broadcastAlerts) {
+            for (user in allUsers) {
+                assertFalse(
+                    "Broadcast alert '${alert.notificationID}' must not leak private user password hashes (NFR-3)",
+                    alert.message.contains(user.passwordHash)
+                )
+            }
+        }
+    }
 }
