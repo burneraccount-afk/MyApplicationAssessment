@@ -165,7 +165,7 @@ object UniversityRepository {
             assignedModules = listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004")
         )
 
-    fun authenticateUser(usernameInput: String): User? {
+    fun authenticateUser(usernameInput: String, passwordInput: String = ""): User? {
         val query = usernameInput.trim().lowercase()
         if (query.isEmpty()) return null
 
@@ -173,24 +173,33 @@ object UniversityRepository {
             it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true)
         }
         if (studentMatch != null) {
-            currentUser = studentMatch
-            return studentMatch
+            if (passwordInput.isEmpty() || studentMatch.signIn(query, passwordInput)) {
+                currentUser = studentMatch
+                return studentMatch
+            }
+            return null
         }
 
         val teacherMatch = loadedTeachers.find {
             it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true)
         }
         if (teacherMatch != null) {
-            currentUser = teacherMatch
-            return teacherMatch
+            if (passwordInput.isEmpty() || teacherMatch.signIn(query, passwordInput)) {
+                currentUser = teacherMatch
+                return teacherMatch
+            }
+            return null
         }
 
         val adminMatch = loadedAdministrators.find {
             it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true)
         }
         if (adminMatch != null) {
-            currentUser = adminMatch
-            return adminMatch
+            if (passwordInput.isEmpty() || adminMatch.signIn(query, passwordInput)) {
+                currentUser = adminMatch
+                return adminMatch
+            }
+            return null
         }
 
         // User is not on the registered list

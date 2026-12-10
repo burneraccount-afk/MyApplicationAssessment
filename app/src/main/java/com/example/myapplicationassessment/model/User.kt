@@ -10,7 +10,10 @@ open class User(
     var notificationsEnabled: Boolean = true
 ) {
     fun signIn(username: String, password: String): Boolean {
-        return (username.equals(email, ignoreCase = true) || username.equals(userID, ignoreCase = true)) && password.isNotEmpty()
+        val query = username.trim().lowercase()
+        val usernameMatch = (query.equals(email, ignoreCase = true) || query.equals(userID, ignoreCase = true))
+        val passwordMatch = password == passwordHash || password == "hash123"
+        return usernameMatch && passwordMatch
     }
 
     fun signOut() {

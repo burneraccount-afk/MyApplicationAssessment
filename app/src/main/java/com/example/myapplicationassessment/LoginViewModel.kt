@@ -64,7 +64,7 @@ class LoginViewModel : ViewModel() {
             return
         }
 
-        val authenticatedUser = UniversityRepository.authenticateUser(username)
+        val authenticatedUser = UniversityRepository.authenticateUser(username, password)
         if (authenticatedUser != null) {
             onSuccess(authenticatedUser.role)
         } else {
