@@ -4,7 +4,7 @@ open class User(
     val userID: String,
     val fullName: String,
     val email: String,
-    val passwordHash: String,
+    var passwordHash: String,
     val role: String,
     var darkModeEnabled: Boolean = false,
     var notificationsEnabled: Boolean = true

@@ -66,10 +66,10 @@ fun AppNavigation(
                     val userDark = UniversityRepository.currentUser?.darkModeEnabled ?: systemInDark
                     onToggleDarkTheme(userDark)
 
-                    val destination = if (role == "TEACHER") {
-                        NavRoutes.TEACHER_DASHBOARD
-                    } else {
-                        NavRoutes.STUDENT_DASHBOARD
+                    val destination = when (role) {
+                        "TEACHER" -> NavRoutes.TEACHER_DASHBOARD
+                        "ADMINISTRATOR" -> NavRoutes.ADMIN_DASHBOARD
+                        else -> NavRoutes.STUDENT_DASHBOARD
                     }
                     navController.navigate(destination) {
                         popUpTo(NavRoutes.LOGIN) { inclusive = true }
@@ -104,6 +104,24 @@ fun AppNavigation(
 
             TeacherDashboardScreen(
                 isDarkTheme = teacher.darkModeEnabled,
+                onToggleDarkTheme = onToggleDarkTheme,
+                onLogout = {
+                    onToggleDarkTheme(systemInDark)
+                    navController.navigate(NavRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.ADMIN_DASHBOARD) {
+            val admin = UniversityRepository.sampleAdministrator
+            LaunchedEffect(admin.userID) {
+                onToggleDarkTheme(admin.darkModeEnabled)
+            }
+
+            AdminDashboardScreen(
+                isDarkTheme = admin.darkModeEnabled,
                 onToggleDarkTheme = onToggleDarkTheme,
                 onLogout = {
                     onToggleDarkTheme(systemInDark)

@@ -14,6 +14,7 @@ object UniversityRepository {
     private const val KEY_NOTIFICATIONS = "persisted_notifications"
     private const val KEY_SESSIONS = "persisted_sessions"
     private const val KEY_DARK_MODE_MAP = "user_dark_mode_map"
+    private const val KEY_PASSWORD_MAP = "user_password_map"
 
     val rawUsersJson = """
     {
@@ -163,6 +164,17 @@ object UniversityRepository {
             notificationsEnabled = true,
             department = "Computing & Digital Technologies",
             assignedModules = listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004")
+        )
+
+    val sampleAdministrator: Administrator
+        get() = (currentUser as? Administrator) ?: loadedAdministrators.firstOrNull() ?: Administrator(
+            userID = "a0100001",
+            fullName = "Chief Administrator",
+            email = "admin@staffs.ac.uk",
+            passwordHash = "hash123",
+            darkModeEnabled = false,
+            notificationsEnabled = true,
+            adminLevel = "SuperAdmin"
         )
 
     fun authenticateUser(usernameInput: String, passwordInput: String = ""): User? {
@@ -490,6 +502,40 @@ object UniversityRepository {
                 e.printStackTrace()
             }
         }
+
+        val passwordJson = prefs.getString(KEY_PASSWORD_MAP, null)
+        if (!passwordJson.isNullOrBlank()) {
+            try {
+                val savedPasswordMap = jsonParser.decodeFromString<Map<String, String>>(passwordJson)
+                loadedStudents.forEach { student ->
+                    savedPasswordMap[student.userID]?.let { student.passwordHash = it }
+                }
+                loadedTeachers.forEach { teacher ->
+                    savedPasswordMap[teacher.userID]?.let { teacher.passwordHash = it }
+                }
+                loadedAdministrators.forEach { admin ->
+                    savedPasswordMap[admin.userID]?.let { admin.passwordHash = it }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun findUserByIdOrEmail(queryInput: String): User? {
+        val query = queryInput.trim().lowercase()
+        if (query.isEmpty()) return null
+
+        return loadedStudents.find { it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true) }
+            ?: loadedTeachers.find { it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true) }
+            ?: loadedAdministrators.find { it.userID.equals(query, ignoreCase = true) || it.email.equals(query, ignoreCase = true) }
+    }
+
+    fun updateUserPassword(userIDInput: String, newPassword: String, context: Context): Boolean {
+        val targetUser = findUserByIdOrEmail(userIDInput) ?: return false
+        targetUser.passwordHash = newPassword
+        savePersistedData(context)
+        return true
     }
 
     fun savePersistedData(context: Context) {
@@ -505,11 +551,18 @@ object UniversityRepository {
             loadedAdministrators.forEach { darkModeMap[it.userID] = it.darkModeEnabled }
             val darkModeJson = jsonParser.encodeToString(darkModeMap)
 
+            val passwordMap = mutableMapOf<String, String>()
+            loadedStudents.forEach { passwordMap[it.userID] = it.passwordHash }
+            loadedTeachers.forEach { passwordMap[it.userID] = it.passwordHash }
+            loadedAdministrators.forEach { passwordMap[it.userID] = it.passwordHash }
+            val passwordJson = jsonParser.encodeToString(passwordMap)
+
             prefs.edit()
                 .putString(KEY_MEETINGS, meetingsJson)
                 .putString(KEY_NOTIFICATIONS, notificationsJson)
                 .putString(KEY_SESSIONS, sessionsJson)
                 .putString(KEY_DARK_MODE_MAP, darkModeJson)
+                .putString(KEY_PASSWORD_MAP, passwordJson)
                 .apply()
         } catch (e: Exception) {
             e.printStackTrace()

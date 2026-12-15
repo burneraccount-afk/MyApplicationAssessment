@@ -88,8 +88,8 @@ class UniversityRequirementsUnitTest {
             moduleCode = "COMP5002",
             title = "Software Principles",
             type = "Tutorial",
-            startTime = "Friday, Dec 12 @ 9:00 AM",
-            endTime = "Friday, Dec 12 @ 11:00 AM",
+            startTime = "Friday, Dec 25 @ 9:00 AM",
+            endTime = "Friday, Dec 25 @ 11:00 AM",
             roomNumber = "Tech Lab 4",
             buildingName = "Beacon Building",
             status = "SCHEDULED"
