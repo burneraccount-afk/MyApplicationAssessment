@@ -1,5 +1,7 @@
 package com.example.myapplicationassessment.model
 
+import com.example.myapplicationassessment.repository.UniversityRepository
+
 class Administrator(
     userID: String,
     fullName: String,
@@ -18,11 +20,11 @@ class Administrator(
     notificationsEnabled = notificationsEnabled
 ) {
     fun addUser(user: User) {
-        // Add user logic
+        UniversityRepository.registerNewUser(user)
     }
 
     fun removeInactiveUser(userID: String) {
-        // Remove inactive user logic
+        UniversityRepository.removeUser(userID)
     }
 
     fun viewUserActivityLogs(dept: String, cohort: String, dateRange: String): List<String> {

@@ -25,6 +25,21 @@ data class TeacherDto(
             assignedModules = assignedModules
         )
     }
+
+    companion object {
+        fun fromDomain(teacher: Teacher): TeacherDto {
+            return TeacherDto(
+                userID = teacher.userID,
+                fullName = teacher.fullName,
+                email = teacher.email,
+                passwordHash = teacher.passwordHash,
+                department = teacher.department,
+                assignedModules = teacher.assignedModules,
+                darkModeEnabled = teacher.darkModeEnabled,
+                notificationsEnabled = teacher.notificationsEnabled
+            )
+        }
+    }
 }
 
 @Serializable
@@ -50,6 +65,21 @@ data class StudentDto(
             overallAttendanceRate = overallAttendanceRate
         )
     }
+
+    companion object {
+        fun fromDomain(student: Student): StudentDto {
+            return StudentDto(
+                userID = student.userID,
+                fullName = student.fullName,
+                email = student.email,
+                passwordHash = student.passwordHash,
+                courseCode = student.courseCode,
+                overallAttendanceRate = student.overallAttendanceRate,
+                darkModeEnabled = student.darkModeEnabled,
+                notificationsEnabled = student.notificationsEnabled
+            )
+        }
+    }
 }
 
 @Serializable
@@ -72,6 +102,20 @@ data class AdministratorDto(
             notificationsEnabled = notificationsEnabled,
             adminLevel = adminLevel
         )
+    }
+
+    companion object {
+        fun fromDomain(admin: Administrator): AdministratorDto {
+            return AdministratorDto(
+                userID = admin.userID,
+                fullName = admin.fullName,
+                email = admin.email,
+                passwordHash = admin.passwordHash,
+                adminLevel = admin.adminLevel,
+                darkModeEnabled = admin.darkModeEnabled,
+                notificationsEnabled = admin.notificationsEnabled
+            )
+        }
     }
 }
 

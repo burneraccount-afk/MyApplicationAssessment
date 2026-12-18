@@ -15,6 +15,9 @@ object UniversityRepository {
     private const val KEY_SESSIONS = "persisted_sessions"
     private const val KEY_DARK_MODE_MAP = "user_dark_mode_map"
     private const val KEY_PASSWORD_MAP = "user_password_map"
+    private const val KEY_CREATED_STUDENTS = "persisted_created_students"
+    private const val KEY_CREATED_TEACHERS = "persisted_created_teachers"
+    private const val KEY_CREATED_ADMINS = "persisted_created_admins"
 
     val rawUsersJson = """
     {
@@ -128,16 +131,16 @@ object UniversityRepository {
         jsonParser.decodeFromString<UsersSeedDataDto>(rawUsersJson)
     }
 
-    val loadedTeachers: List<Teacher> by lazy {
-        seedData.teachers.map { it.toDomain() }
+    val loadedTeachers: MutableList<Teacher> by lazy {
+        seedData.teachers.map { it.toDomain() }.toMutableList()
     }
 
-    val loadedStudents: List<Student> by lazy {
-        seedData.students.map { it.toDomain() }
+    val loadedStudents: MutableList<Student> by lazy {
+        seedData.students.map { it.toDomain() }.toMutableList()
     }
 
-    val loadedAdministrators: List<Administrator> by lazy {
-        seedData.administrators.map { it.toDomain() }
+    val loadedAdministrators: MutableList<Administrator> by lazy {
+        seedData.administrators.map { it.toDomain() }.toMutableList()
     }
 
     var currentUser: User? = null
@@ -520,6 +523,63 @@ object UniversityRepository {
                 e.printStackTrace()
             }
         }
+
+        val savedStudentsJson = prefs.getString(KEY_CREATED_STUDENTS, null)
+        if (!savedStudentsJson.isNullOrBlank()) {
+            try {
+                val savedStudentDtos = jsonParser.decodeFromString<List<StudentDto>>(savedStudentsJson)
+                savedStudentDtos.forEach { dto ->
+                    if (!loadedStudents.any { it.userID.equals(dto.userID, ignoreCase = true) }) {
+                        loadedStudents.add(0, dto.toDomain())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        val savedTeachersJson = prefs.getString(KEY_CREATED_TEACHERS, null)
+        if (!savedTeachersJson.isNullOrBlank()) {
+            try {
+                val savedTeacherDtos = jsonParser.decodeFromString<List<TeacherDto>>(savedTeachersJson)
+                savedTeacherDtos.forEach { dto ->
+                    if (!loadedTeachers.any { it.userID.equals(dto.userID, ignoreCase = true) }) {
+                        loadedTeachers.add(0, dto.toDomain())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        val savedAdminsJson = prefs.getString(KEY_CREATED_ADMINS, null)
+        if (!savedAdminsJson.isNullOrBlank()) {
+            try {
+                val savedAdminDtos = jsonParser.decodeFromString<List<AdministratorDto>>(savedAdminsJson)
+                savedAdminDtos.forEach { dto ->
+                    if (!loadedAdministrators.any { it.userID.equals(dto.userID, ignoreCase = true) }) {
+                        loadedAdministrators.add(0, dto.toDomain())
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun registerNewUser(user: User) {
+        when (user) {
+            is Student -> if (!loadedStudents.any { it.userID.equals(user.userID, ignoreCase = true) }) loadedStudents.add(0, user)
+            is Teacher -> if (!loadedTeachers.any { it.userID.equals(user.userID, ignoreCase = true) }) loadedTeachers.add(0, user)
+            is Administrator -> if (!loadedAdministrators.any { it.userID.equals(user.userID, ignoreCase = true) }) loadedAdministrators.add(0, user)
+        }
+    }
+
+    fun removeUser(userIDInput: String) {
+        val query = userIDInput.trim().lowercase()
+        loadedStudents.removeAll { it.userID.lowercase() == query }
+        loadedTeachers.removeAll { it.userID.lowercase() == query }
+        loadedAdministrators.removeAll { it.userID.lowercase() == query }
     }
 
     fun findUserByIdOrEmail(queryInput: String): User? {
@@ -557,12 +617,19 @@ object UniversityRepository {
             loadedAdministrators.forEach { passwordMap[it.userID] = it.passwordHash }
             val passwordJson = jsonParser.encodeToString(passwordMap)
 
+            val studentsJson = jsonParser.encodeToString(loadedStudents.map { StudentDto.fromDomain(it) })
+            val teachersJson = jsonParser.encodeToString(loadedTeachers.map { TeacherDto.fromDomain(it) })
+            val adminsJson = jsonParser.encodeToString(loadedAdministrators.map { AdministratorDto.fromDomain(it) })
+
             prefs.edit()
                 .putString(KEY_MEETINGS, meetingsJson)
                 .putString(KEY_NOTIFICATIONS, notificationsJson)
                 .putString(KEY_SESSIONS, sessionsJson)
                 .putString(KEY_DARK_MODE_MAP, darkModeJson)
                 .putString(KEY_PASSWORD_MAP, passwordJson)
+                .putString(KEY_CREATED_STUDENTS, studentsJson)
+                .putString(KEY_CREATED_TEACHERS, teachersJson)
+                .putString(KEY_CREATED_ADMINS, adminsJson)
                 .apply()
         } catch (e: Exception) {
             e.printStackTrace()

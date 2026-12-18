@@ -289,14 +289,24 @@ class UniversityRequirementsUnitTest {
         admin.deploySystemUpdate("v2.5.0")
 
         val newStudent = Student(
-            userID = "s0199999",
-            fullName = "New Student",
-            email = "s0199999@staffs.ac.uk",
+            userID = "s9999999",
+            fullName = "New Student s9999999",
+            email = "s9999999@staffs.ac.uk",
             passwordHash = "hash123",
             courseCode = "BSc Cybersecurity",
             overallAttendanceRate = 100.0f
         )
         admin.addUser(newStudent)
-        admin.removeInactiveUser("s0199999")
+
+        // Verify newly created account exists in central database
+        val createdUser = UniversityRepository.findUserByIdOrEmail("s9999999")
+        assertNotNull("Admin created account s9999999 must exist in central repository", createdUser)
+        assertEquals("New Student s9999999", createdUser?.fullName)
+
+        // Simulate user activation: update password to custom password
+        createdUser?.passwordHash = "customPass999"
+        assertTrue("Created user can sign in with new custom password", createdUser?.signIn("s9999999", "customPass999") ?: false)
+
+        admin.removeInactiveUser("s9999999")
     }
 }
