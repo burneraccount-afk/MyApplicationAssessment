@@ -74,6 +74,9 @@ fun AppNavigation(
                     navController.navigate(destination) {
                         popUpTo(NavRoutes.LOGIN) { inclusive = true }
                     }
+                },
+                onNavigateToActivateAccount = {
+                    navController.navigate(NavRoutes.ACTIVATE_ACCOUNT)
                 }
             )
         }
@@ -127,6 +130,16 @@ fun AppNavigation(
                     onToggleDarkTheme(systemInDark)
                     navController.navigate(NavRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(NavRoutes.ACTIVATE_ACCOUNT) {
+            ActivateAccountScreen(
+                onNavigateToLogin = {
+                    navController.navigate(NavRoutes.LOGIN) {
+                        popUpTo(NavRoutes.LOGIN) { inclusive = true }
                     }
                 }
             )

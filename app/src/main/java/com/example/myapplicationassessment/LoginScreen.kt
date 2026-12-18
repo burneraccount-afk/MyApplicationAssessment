@@ -92,6 +92,7 @@ fun StaffordshireShieldLogo(modifier: Modifier = Modifier) {
 @Composable
 fun LoginScreen(
     onLoginSuccess: (String) -> Unit,
+    onNavigateToActivateAccount: () -> Unit = {},
     viewModel: LoginViewModel = viewModel()
 ) {
     val state = viewModel.uiState.value
@@ -290,7 +291,7 @@ fun LoginScreen(
                 color = DarkNavyBlue,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable {
-                    /* Handle activate account */
+                    onNavigateToActivateAccount()
                 }
             )
         }
