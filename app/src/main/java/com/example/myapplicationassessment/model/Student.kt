@@ -23,7 +23,7 @@ class Student(
     }
 
     fun loadCachedSchedule(allSessions: List<TutorialLecture>): List<TutorialLecture> {
-        return allSessions.filter { !it.status.equals("CANCELLED", ignoreCase = true) }
+        return allSessions.filter { !it.status.equals("CANCELLED", ignoreCase = true) && !it.isPastSession() }
     }
 
     fun viewAttendanceHistory(records: List<AttendanceRecord>): List<AttendanceRecord> {

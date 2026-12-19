@@ -221,7 +221,7 @@ fun TeacherHomeTabView(
 ) {
     val teacherSessions = remember(UniversityRepository.sampleSessions.size, teacher.assignedModules) {
         UniversityRepository.sampleSessions.filter {
-            teacher.assignedModules.contains(it.moduleCode)
+            teacher.assignedModules.contains(it.moduleCode) && !it.isPastSession()
         }
     }
     val sortedSessions = remember(teacherSessions) {
@@ -412,7 +412,7 @@ fun TeacherLecturesTabView(
     val context = LocalContext.current
 
     val teacherSessions = remember(sessionsList.size, sessionsList.toList(), teacher.assignedModules) {
-        sessionsList.filter { teacher.assignedModules.contains(it.moduleCode) }
+        sessionsList.filter { teacher.assignedModules.contains(it.moduleCode) && !it.isPastSession() }
     }
 
     val sortedSessions = remember(teacherSessions) {

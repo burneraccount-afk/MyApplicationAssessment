@@ -99,6 +99,19 @@ data class TutorialLecture(
         return (dayScore.toLong() * 10000L) + minutes.toLong()
     }
 
+    fun isPastSession(): Boolean {
+        val cal = java.util.Calendar.getInstance()
+        val curYear = cal.get(java.util.Calendar.YEAR)
+        val curMonth = cal.get(java.util.Calendar.MONTH) + 1
+        val curDay = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        val todayScore = (curYear * 365) + (curMonth * 31) + curDay
+
+        val score = getChronologicalScore()
+        val sessionDayScore = (score / 10000L).toInt()
+
+        return sessionDayScore < todayScore
+    }
+
     fun saveToDatabase() {
         // Save logic
     }
