@@ -343,6 +343,7 @@ fun AdminHomeTabView(
 }
 
 // ------------------- TAB 2: USER MANAGEMENT -------------------
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminUsersTabView(admin: Administrator) {
     val context = LocalContext.current
@@ -351,6 +352,19 @@ fun AdminUsersTabView(admin: Administrator) {
     var selectedRole by remember { mutableStateOf("STUDENT") }
     var validationError by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
+
+    val moduleOptions = listOf("COMP5001", "COMP5002", "COMP5003", "COMP5004", "COMP5005", "COMP5006", "COMP5007")
+    val courseOptions = listOf(
+        "BSc Computer Science",
+        "BSc Software Engineering",
+        "BSc Cybersecurity",
+        "BSc Data Science",
+        "BSc Artificial Intelligence",
+        "BSc Web Development"
+    )
+
+    var selectedModuleOrCourse by remember { mutableStateOf(courseOptions.first()) }
+    var isModuleDropdownExpanded by remember { mutableStateOf(false) }
 
     val prefixLetter = when (selectedRole) {
         "TEACHER" -> "t"
@@ -391,6 +405,7 @@ fun AdminUsersTabView(admin: Administrator) {
                 selected = selectedRole == "STUDENT",
                 onClick = {
                     selectedRole = "STUDENT"
+                    selectedModuleOrCourse = courseOptions.first()
                     validationError = null
                 },
                 label = { Text("Student (s)") }
@@ -399,6 +414,7 @@ fun AdminUsersTabView(admin: Administrator) {
                 selected = selectedRole == "TEACHER",
                 onClick = {
                     selectedRole = "TEACHER"
+                    selectedModuleOrCourse = moduleOptions.first()
                     validationError = null
                 },
                 label = { Text("Teacher (t)") }
@@ -407,6 +423,7 @@ fun AdminUsersTabView(admin: Administrator) {
                 selected = selectedRole == "ADMINISTRATOR",
                 onClick = {
                     selectedRole = "ADMINISTRATOR"
+                    selectedModuleOrCourse = "SuperAdmin"
                     validationError = null
                 },
                 label = { Text("Admin (a)") }
@@ -441,6 +458,45 @@ fun AdminUsersTabView(admin: Administrator) {
             modifier = Modifier.fillMaxWidth()
         )
 
+        // Mandatory Module/Course Selector Dropdown
+        if (selectedRole != "ADMINISTRATOR") {
+            val isTeacher = selectedRole == "TEACHER"
+            val dropdownOptions = if (isTeacher) moduleOptions else courseOptions
+            val dropdownLabel = if (isTeacher) "Assign Primary Module Code" else "Assign Degree Course Program"
+
+            ExposedDropdownMenuBox(
+                expanded = isModuleDropdownExpanded,
+                onExpandedChange = { isModuleDropdownExpanded = !isModuleDropdownExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = selectedModuleOrCourse,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(dropdownLabel) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isModuleDropdownExpanded) },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = isModuleDropdownExpanded,
+                    onDismissRequest = { isModuleDropdownExpanded = false }
+                ) {
+                    dropdownOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                selectedModuleOrCourse = option
+                                isModuleDropdownExpanded = false
+                                validationError = null
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
         // Auto-Generated Credentials Preview Card
         if (sevenDigitsInput.isNotBlank()) {
             Card(
@@ -449,7 +505,7 @@ fun AdminUsersTabView(admin: Administrator) {
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "Auto-Generated Credentials Preview:",
+                        text = "Auto-Generated Credentials & Assignment Preview:",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -465,6 +521,14 @@ fun AdminUsersTabView(admin: Administrator) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
+                    if (selectedRole != "ADMINISTRATOR") {
+                        Text(
+                            text = if (selectedRole == "TEACHER") "Assigned Module: $selectedModuleOrCourse" else "Assigned Course: $selectedModuleOrCourse",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -502,6 +566,8 @@ fun AdminUsersTabView(admin: Administrator) {
                     validationError = "Please enter a valid 7-digit decimal number."
                 } else if (newFullNameText.isBlank()) {
                     validationError = "Please enter the new user's full name."
+                } else if (selectedRole != "ADMINISTRATOR" && selectedModuleOrCourse.isBlank()) {
+                    validationError = "Please assign a valid module or course."
                 } else {
                     validationError = null
                     val newUser: User = when (selectedRole) {
@@ -511,7 +577,7 @@ fun AdminUsersTabView(admin: Administrator) {
                             email = generatedEmail,
                             passwordHash = "hash123",
                             department = "Computing & Digital Technologies",
-                            assignedModules = listOf("COMP5001")
+                            assignedModules = listOf(selectedModuleOrCourse)
                         )
                         "ADMINISTRATOR" -> Administrator(
                             userID = generatedUserId,
@@ -525,7 +591,7 @@ fun AdminUsersTabView(admin: Administrator) {
                             fullName = newFullNameText,
                             email = generatedEmail,
                             passwordHash = "hash123",
-                            courseCode = "BSc Computer Science",
+                            courseCode = selectedModuleOrCourse,
                             overallAttendanceRate = 100.0f
                         )
                     }
@@ -534,12 +600,13 @@ fun AdminUsersTabView(admin: Administrator) {
                     allUsers.add(0, newUser)
                     UniversityRepository.savePersistedData(context)
 
-                    successMessage = "Account ${newUser.fullName} (${newUser.userID}) created successfully with email ${newUser.email}!"
+                    val assignmentDetail = if (selectedRole == "TEACHER") "Assigned Module: $selectedModuleOrCourse" else if (selectedRole == "STUDENT") "Course: $selectedModuleOrCourse" else ""
+                    successMessage = "Account ${newUser.fullName} (${newUser.userID}) created successfully! $assignmentDetail"
                     sevenDigitsInput = ""
                     newFullNameText = ""
                 }
             },
-            enabled = sevenDigitsInput.length == 7 && newFullNameText.isNotBlank(),
+            enabled = sevenDigitsInput.length == 7 && newFullNameText.isNotBlank() && (selectedRole == "ADMINISTRATOR" || selectedModuleOrCourse.isNotBlank()),
             modifier = Modifier.align(Alignment.End)
         ) {
             Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -570,8 +637,14 @@ fun AdminUsersTabView(admin: Administrator) {
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
+                        val extraInfo = when (user) {
+                            is Teacher -> "Assigned Modules: ${user.assignedModules.joinToString(", ")}"
+                            is Student -> "Course: ${user.courseCode}"
+                            is Administrator -> "Level: ${user.adminLevel}"
+                            else -> ""
+                        }
                         Text(
-                            text = "Role: ${user.role} • ${user.email}",
+                            text = "Role: ${user.role} • ${user.email} • $extraInfo",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -713,9 +786,10 @@ fun AdminLogsTabView(admin: Administrator) {
 // ------------------- TAB 4: DEPLOYMENTS -------------------
 @Composable
 fun AdminDeploymentsTabView(admin: Administrator) {
+    val context = LocalContext.current
     var versionText by remember { mutableStateOf("v2.5.0") }
     var deployStatusMessage by remember { mutableStateOf<String?>(null) }
-    val deploymentHistory = remember { mutableStateListOf("v2.0.0 Deployed Successfully", "v2.1.0 Security Patch Applied") }
+    val deploymentHistory = UniversityRepository.sampleDeployments
 
     Column(
         modifier = Modifier
@@ -746,6 +820,25 @@ fun AdminDeploymentsTabView(admin: Administrator) {
                 if (versionText.isNotBlank()) {
                     admin.deploySystemUpdate(versionText)
                     deploymentHistory.add(0, "$versionText Deployed Successfully by ${admin.fullName}")
+
+                    // Dispatch system deployment alert to all users
+                    val nowMillis = System.currentTimeMillis()
+                    val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+                    val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
+                    val deployNotice = Notification(
+                        notificationID = "N_$nowMillis",
+                        recipientID = "ALL",
+                        message = "SYSTEM UPDATE: Release Version $versionText deployed successfully (by ${admin.fullName}).",
+                        category = "ANNOUNCEMENT",
+                        createdAt = formattedDateStr,
+                        timestampMillis = nowMillis,
+                        isRead = false,
+                        isUrgentUnder24h = true
+                    )
+                    UniversityRepository.sampleNotifications.add(0, deployNotice)
+                    UniversityRepository.savePersistedData(context)
+
                     deployStatusMessage = "System Update $versionText deployed successfully across all client nodes."
                 }
             },
@@ -799,6 +892,12 @@ fun AdminAlertsTabView(admin: Administrator) {
     var contentText by remember { mutableStateOf("") }
 
     val publishedNotifications = UniversityRepository.sampleNotifications
+
+    val adminNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), admin.fullName) {
+        publishedNotifications.filter { notification ->
+            !notification.message.contains("by ${admin.fullName}")
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -873,7 +972,7 @@ fun AdminAlertsTabView(admin: Administrator) {
             fontWeight = FontWeight.Bold
         )
 
-        publishedNotifications.forEach { notification ->
+        adminNotifications.forEach { notification ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)

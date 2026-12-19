@@ -18,6 +18,7 @@ object UniversityRepository {
     private const val KEY_CREATED_STUDENTS = "persisted_created_students"
     private const val KEY_CREATED_TEACHERS = "persisted_created_teachers"
     private const val KEY_CREATED_ADMINS = "persisted_created_admins"
+    private const val KEY_DEPLOYMENTS = "persisted_deployments"
 
     val rawUsersJson = """
     {
@@ -452,6 +453,11 @@ object UniversityRepository {
         )
     )
 
+    val sampleDeployments: SnapshotStateList<String> = mutableStateListOf(
+        "v2.0.0 Deployed Successfully",
+        "v2.1.0 Security Patch Applied"
+    )
+
     fun initPersistence(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -565,6 +571,17 @@ object UniversityRepository {
                 e.printStackTrace()
             }
         }
+
+        val savedDeploymentsJson = prefs.getString(KEY_DEPLOYMENTS, null)
+        if (!savedDeploymentsJson.isNullOrBlank()) {
+            try {
+                val savedDeployments = jsonParser.decodeFromString<List<String>>(savedDeploymentsJson)
+                sampleDeployments.clear()
+                sampleDeployments.addAll(savedDeployments)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
 
     fun registerNewUser(user: User) {
@@ -620,6 +637,7 @@ object UniversityRepository {
             val studentsJson = jsonParser.encodeToString(loadedStudents.map { StudentDto.fromDomain(it) })
             val teachersJson = jsonParser.encodeToString(loadedTeachers.map { TeacherDto.fromDomain(it) })
             val adminsJson = jsonParser.encodeToString(loadedAdministrators.map { AdministratorDto.fromDomain(it) })
+            val deploymentsJson = jsonParser.encodeToString(sampleDeployments.toList())
 
             prefs.edit()
                 .putString(KEY_MEETINGS, meetingsJson)
@@ -630,6 +648,7 @@ object UniversityRepository {
                 .putString(KEY_CREATED_STUDENTS, studentsJson)
                 .putString(KEY_CREATED_TEACHERS, teachersJson)
                 .putString(KEY_CREATED_ADMINS, adminsJson)
+                .putString(KEY_DEPLOYMENTS, deploymentsJson)
                 .apply()
         } catch (e: Exception) {
             e.printStackTrace()

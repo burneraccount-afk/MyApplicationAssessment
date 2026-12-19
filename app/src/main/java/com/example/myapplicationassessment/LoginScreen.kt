@@ -12,7 +12,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,11 +95,134 @@ fun LoginScreen(
     onNavigateToActivateAccount: () -> Unit = {},
     viewModel: LoginViewModel = viewModel()
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val state = viewModel.uiState.value
     val isErrorState = state.hasError
 
     val activeBorderColor = if (isErrorState) CopperOrange else NormalBorderColor
     val activeLabelColor = if (isErrorState) CopperOrange else NormalLabelColor
+
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var forgotUserIdInput by remember { mutableStateOf("") }
+    var forgotNewPasswordInput by remember { mutableStateOf("") }
+    var forgotConfirmPasswordInput by remember { mutableStateOf("") }
+    var forgotIsPasswordVisible by remember { mutableStateOf(false) }
+    var forgotErrorMessage by remember { mutableStateOf<String?>(null) }
+    var forgotSuccessMessage by remember { mutableStateOf<String?>(null) }
+
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showForgotPasswordDialog = false
+                forgotErrorMessage = null
+                forgotSuccessMessage = null
+            },
+            title = { Text("Reset Password (Forgot Password)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter your registered User ID / Email and create a new password.")
+
+                    OutlinedTextField(
+                        value = forgotUserIdInput,
+                        onValueChange = {
+                            forgotUserIdInput = it
+                            forgotErrorMessage = null
+                            forgotSuccessMessage = null
+                        },
+                        label = { Text("User ID or Email (e.g. s0123456)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = forgotNewPasswordInput,
+                        onValueChange = {
+                            forgotNewPasswordInput = it
+                            forgotErrorMessage = null
+                        },
+                        label = { Text("New Password") },
+                        trailingIcon = {
+                            IconButton(onClick = { forgotIsPasswordVisible = !forgotIsPasswordVisible }) {
+                                Icon(
+                                    imageVector = if (forgotIsPasswordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                    contentDescription = "Toggle password visibility"
+                                )
+                            }
+                        },
+                        visualTransformation = if (forgotIsPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = forgotConfirmPasswordInput,
+                        onValueChange = {
+                            forgotConfirmPasswordInput = it
+                            forgotErrorMessage = null
+                        },
+                        label = { Text("Confirm New Password") },
+                        visualTransformation = if (forgotIsPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (forgotErrorMessage != null) {
+                        Text(
+                            text = forgotErrorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    if (forgotSuccessMessage != null) {
+                        Text(
+                            text = forgotSuccessMessage!!,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val query = forgotUserIdInput.trim()
+                        if (query.isBlank()) {
+                            forgotErrorMessage = "Please enter your User ID or Email."
+                        } else {
+                            val targetUser = com.example.myapplicationassessment.repository.UniversityRepository.findUserByIdOrEmail(query)
+                            if (targetUser == null) {
+                                forgotErrorMessage = "Account '$query' not found. Please verify your User ID."
+                            } else if (forgotNewPasswordInput.length < 6) {
+                                forgotErrorMessage = "Password must be at least 6 characters long."
+                            } else if (forgotNewPasswordInput != forgotConfirmPasswordInput) {
+                                forgotErrorMessage = "Passwords do not match."
+                            } else {
+                                forgotErrorMessage = null
+                                targetUser.isActivated = true
+                                com.example.myapplicationassessment.repository.UniversityRepository.updateUserPassword(targetUser.userID, forgotNewPasswordInput, context)
+                                forgotSuccessMessage = "Password reset successfully for ${targetUser.fullName}! You can now sign in with your new password."
+                            }
+                        }
+                    }
+                ) {
+                    Text("Reset Password")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showForgotPasswordDialog = false
+                        forgotErrorMessage = null
+                        forgotSuccessMessage = null
+                    }
+                ) {
+                    Text("Close")
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -205,7 +328,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                TextButton(onClick = { /* Handle forgot password */ }) {
+                TextButton(onClick = { showForgotPasswordDialog = true }) {
                     Text(
                         text = "Forgot Password?",
                         color = DarkNavyBlue,
