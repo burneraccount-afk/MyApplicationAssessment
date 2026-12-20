@@ -112,6 +112,62 @@ data class TutorialLecture(
         return sessionDayScore < todayScore
     }
 
+    fun getDynamicStartTime(): String {
+        val raw = startTime.trim()
+        if (!raw.contains("@")) return raw
+
+        val parts = raw.split("@")
+        val datePart = parts[0].trim()
+        val timePart = parts[1].trim()
+
+        val cal = java.util.Calendar.getInstance()
+        val curYear = cal.get(java.util.Calendar.YEAR)
+        val curMonth = cal.get(java.util.Calendar.MONTH) + 1
+        val curDay = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        val todayScore = (curYear * 365) + (curMonth * 31) + curDay
+
+        val score = getChronologicalScore()
+        val sessionDayScore = (score / 10000L).toInt()
+
+        val dayDiff = sessionDayScore - todayScore
+
+        val dynamicDateLabel = when (dayDiff) {
+            0 -> "Today"
+            1 -> "Tomorrow"
+            else -> datePart
+        }
+
+        return "$dynamicDateLabel @ $timePart"
+    }
+
+    fun getDynamicEndTime(): String {
+        val raw = endTime.trim()
+        if (!raw.contains("@")) return raw
+
+        val parts = raw.split("@")
+        val datePart = parts[0].trim()
+        val timePart = parts[1].trim()
+
+        val cal = java.util.Calendar.getInstance()
+        val curYear = cal.get(java.util.Calendar.YEAR)
+        val curMonth = cal.get(java.util.Calendar.MONTH) + 1
+        val curDay = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        val todayScore = (curYear * 365) + (curMonth * 31) + curDay
+
+        val score = getChronologicalScore()
+        val sessionDayScore = (score / 10000L).toInt()
+
+        val dayDiff = sessionDayScore - todayScore
+
+        val dynamicDateLabel = when (dayDiff) {
+            0 -> "Today"
+            1 -> "Tomorrow"
+            else -> datePart
+        }
+
+        return "$dynamicDateLabel @ $timePart"
+    }
+
     fun saveToDatabase() {
         // Save logic
     }

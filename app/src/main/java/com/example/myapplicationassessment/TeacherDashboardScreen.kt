@@ -284,7 +284,7 @@ fun TeacherHomeTabView(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Time: ${nextUpSession?.startTime ?: "Today @ 10:00 AM"}",
+                    text = "Time: ${nextUpSession?.getDynamicStartTime() ?: "Today @ 10:00 AM"}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1204,7 +1204,7 @@ fun TeacherLecturesTabView(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "${session.startTime} (${session.type})",
+                            text = "${session.getDynamicStartTime()} (${session.type})",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

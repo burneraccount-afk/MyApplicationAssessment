@@ -654,6 +654,7 @@ fun AdminUsersTabView(admin: Administrator) {
                             onClick = {
                                 admin.removeInactiveUser(user.userID)
                                 allUsers.remove(user)
+                                UniversityRepository.savePersistedData(context)
                             }
                         ) {
                             Icon(

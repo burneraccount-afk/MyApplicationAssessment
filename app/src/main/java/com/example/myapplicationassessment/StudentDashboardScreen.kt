@@ -283,7 +283,7 @@ fun HomeTabView(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Time: ${nextUpSession?.startTime ?: "Today @ 10:00 AM"}",
+                    text = "Time: ${nextUpSession?.getDynamicStartTime() ?: "Today @ 10:00 AM"}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -499,7 +499,7 @@ fun LecturesTabView(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "${session.startTime} - ${session.endTime} (${session.type})",
+                            text = "${session.getDynamicStartTime()} - ${session.getDynamicEndTime()} (${session.type})",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
