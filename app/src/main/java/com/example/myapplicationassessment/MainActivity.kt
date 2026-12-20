@@ -54,10 +54,9 @@ fun AppNavigation(
         modifier = modifier
     ) {
         composable(NavRoutes.LOGIN) {
-            // Revert dark mode to system default when on login screen
-            val currentUserDark = UniversityRepository.currentUser?.darkModeEnabled ?: systemInDark
+            // Revert dark mode to default light theme when on login screen
             LaunchedEffect(Unit) {
-                onToggleDarkTheme(currentUserDark)
+                onToggleDarkTheme(false)
             }
 
             LoginScreen(

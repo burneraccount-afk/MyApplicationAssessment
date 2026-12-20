@@ -264,6 +264,8 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color(0xFF222222),
+                unfocusedTextColor = Color(0xFF222222),
                 focusedBorderColor = activeBorderColor,
                 unfocusedBorderColor = activeBorderColor,
                 focusedLabelColor = activeLabelColor,
@@ -314,6 +316,8 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color(0xFF222222),
+                unfocusedTextColor = Color(0xFF222222),
                 focusedBorderColor = activeBorderColor,
                 unfocusedBorderColor = activeBorderColor,
                 focusedLabelColor = activeLabelColor,
