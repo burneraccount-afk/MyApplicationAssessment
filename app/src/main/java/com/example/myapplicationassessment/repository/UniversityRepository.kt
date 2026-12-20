@@ -19,6 +19,9 @@ object UniversityRepository {
     private const val KEY_CREATED_TEACHERS = "persisted_created_teachers"
     private const val KEY_CREATED_ADMINS = "persisted_created_admins"
     private const val KEY_DEPLOYMENTS = "persisted_deployments"
+    private const val KEY_DELETED_USERS = "persisted_deleted_users"
+
+    val deletedUserIds: MutableSet<String> = mutableSetOf()
 
     val rawUsersJson = """
     {
@@ -582,6 +585,24 @@ object UniversityRepository {
                 e.printStackTrace()
             }
         }
+
+        val savedDeletedJson = prefs.getString(KEY_DELETED_USERS, null)
+        if (!savedDeletedJson.isNullOrBlank()) {
+            try {
+                val savedDeletedIds = jsonParser.decodeFromString<List<String>>(savedDeletedJson)
+                deletedUserIds.clear()
+                deletedUserIds.addAll(savedDeletedIds)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Purge any deleted users from loaded lists (including seed data users like s0144321)
+        if (deletedUserIds.isNotEmpty()) {
+            loadedStudents.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
+            loadedTeachers.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
+            loadedAdministrators.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
+        }
     }
 
     fun registerNewUser(user: User) {
@@ -594,6 +615,9 @@ object UniversityRepository {
 
     fun removeUser(userIDInput: String) {
         val query = userIDInput.trim().lowercase()
+        if (query.isNotEmpty()) {
+            deletedUserIds.add(query)
+        }
         loadedStudents.removeAll { it.userID.lowercase() == query }
         loadedTeachers.removeAll { it.userID.lowercase() == query }
         loadedAdministrators.removeAll { it.userID.lowercase() == query }
@@ -638,6 +662,7 @@ object UniversityRepository {
             val teachersJson = jsonParser.encodeToString(loadedTeachers.map { TeacherDto.fromDomain(it) })
             val adminsJson = jsonParser.encodeToString(loadedAdministrators.map { AdministratorDto.fromDomain(it) })
             val deploymentsJson = jsonParser.encodeToString(sampleDeployments.toList())
+            val deletedJson = jsonParser.encodeToString(deletedUserIds.toList())
 
             prefs.edit()
                 .putString(KEY_MEETINGS, meetingsJson)
@@ -649,6 +674,7 @@ object UniversityRepository {
                 .putString(KEY_CREATED_TEACHERS, teachersJson)
                 .putString(KEY_CREATED_ADMINS, adminsJson)
                 .putString(KEY_DEPLOYMENTS, deploymentsJson)
+                .putString(KEY_DELETED_USERS, deletedJson)
                 .apply()
         } catch (e: Exception) {
             e.printStackTrace()
