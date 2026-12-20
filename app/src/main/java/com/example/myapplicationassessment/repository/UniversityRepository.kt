@@ -2,7 +2,9 @@ package com.example.myapplicationassessment.repository
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.example.myapplicationassessment.model.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -20,8 +22,10 @@ object UniversityRepository {
     private const val KEY_CREATED_ADMINS = "persisted_created_admins"
     private const val KEY_DEPLOYMENTS = "persisted_deployments"
     private const val KEY_DELETED_USERS = "persisted_deleted_users"
+    private const val KEY_USER_DELETED_NOTIFS = "persisted_user_deleted_notifs"
 
     val deletedUserIds: MutableSet<String> = mutableSetOf()
+    val userDeletedNotificationsMap: SnapshotStateMap<String, SnapshotStateList<String>> = mutableStateMapOf()
 
     val rawUsersJson = """
     {
@@ -264,8 +268,8 @@ object UniversityRepository {
             moduleCode = "COMP5004",
             title = "Cybersecurity Fundamentals",
             type = "Lab Session",
-            startTime = "Friday, Dec 6 @ 1:00 PM",
-            endTime = "Friday, Dec 6 @ 3:00 PM",
+            startTime = "Friday, Dec 25 @ 1:00 PM",
+            endTime = "Friday, Dec 25 @ 3:00 PM",
             roomNumber = "Tech Lab 4",
             buildingName = "Beacon Building",
             status = "SCHEDULED"
@@ -275,8 +279,8 @@ object UniversityRepository {
             moduleCode = "COMP5005",
             title = "Advanced Software Architecture",
             type = "Lecture",
-            startTime = "Thursday, Dec 5 @ 11:00 AM",
-            endTime = "Thursday, Dec 5 @ 1:00 PM",
+            startTime = "Thursday, Dec 24 @ 11:00 AM",
+            endTime = "Thursday, Dec 24 @ 1:00 PM",
             roomNumber = "S201",
             buildingName = "Science Building",
             status = "SCHEDULED"
@@ -286,8 +290,8 @@ object UniversityRepository {
             moduleCode = "COMP5006",
             title = "Artificial Intelligence & ML",
             type = "Lecture",
-            startTime = "Wednesday, Dec 4 @ 10:00 AM",
-            endTime = "Wednesday, Dec 4 @ 12:00 PM",
+            startTime = "Wednesday, Dec 23 @ 10:00 AM",
+            endTime = "Wednesday, Dec 23 @ 12:00 PM",
             roomNumber = "AI Lab 1",
             buildingName = "Beacon Building",
             status = "SCHEDULED"
@@ -297,8 +301,8 @@ object UniversityRepository {
             moduleCode = "COMP5007",
             title = "Web Development & Frameworks",
             type = "Lab Session",
-            startTime = "Friday, Dec 6 @ 9:00 AM",
-            endTime = "Friday, Dec 6 @ 11:00 AM",
+            startTime = "Friday, Dec 25 @ 9:00 AM",
+            endTime = "Friday, Dec 25 @ 11:00 AM",
             roomNumber = "Web Lab 2",
             buildingName = "Mellor Building",
             status = "SCHEDULED"
@@ -597,6 +601,21 @@ object UniversityRepository {
             }
         }
 
+        val savedUserDeletedNotifsJson = prefs.getString(KEY_USER_DELETED_NOTIFS, null)
+        if (!savedUserDeletedNotifsJson.isNullOrBlank()) {
+            try {
+                val savedMap = jsonParser.decodeFromString<Map<String, List<String>>>(savedUserDeletedNotifsJson)
+                userDeletedNotificationsMap.clear()
+                savedMap.forEach { (uid, list) ->
+                    val notifList = mutableStateListOf<String>()
+                    notifList.addAll(list)
+                    userDeletedNotificationsMap[uid] = notifList
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
         // Purge any deleted users from loaded lists (including seed data users like s0144321)
         if (deletedUserIds.isNotEmpty()) {
             loadedStudents.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
@@ -639,6 +658,20 @@ object UniversityRepository {
         return true
     }
 
+    fun deleteNotificationForUser(userIDInput: String, notificationID: String, context: Context) {
+        val key = userIDInput.trim().lowercase()
+        val list = userDeletedNotificationsMap.getOrPut(key) { mutableStateListOf() }
+        if (!list.contains(notificationID)) {
+            list.add(notificationID)
+        }
+        savePersistedData(context)
+    }
+
+    fun isNotificationDeletedForUser(userIDInput: String, notificationID: String): Boolean {
+        val key = userIDInput.trim().lowercase()
+        return userDeletedNotificationsMap[key]?.contains(notificationID) == true
+    }
+
     fun savePersistedData(context: Context) {
         try {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -663,6 +696,7 @@ object UniversityRepository {
             val adminsJson = jsonParser.encodeToString(loadedAdministrators.map { AdministratorDto.fromDomain(it) })
             val deploymentsJson = jsonParser.encodeToString(sampleDeployments.toList())
             val deletedJson = jsonParser.encodeToString(deletedUserIds.toList())
+            val userDeletedNotifsJson = jsonParser.encodeToString(userDeletedNotificationsMap.mapValues { it.value.toList() })
 
             prefs.edit()
                 .putString(KEY_MEETINGS, meetingsJson)
@@ -675,6 +709,7 @@ object UniversityRepository {
                 .putString(KEY_CREATED_ADMINS, adminsJson)
                 .putString(KEY_DEPLOYMENTS, deploymentsJson)
                 .putString(KEY_DELETED_USERS, deletedJson)
+                .putString(KEY_USER_DELETED_NOTIFS, userDeletedNotifsJson)
                 .apply()
         } catch (e: Exception) {
             e.printStackTrace()

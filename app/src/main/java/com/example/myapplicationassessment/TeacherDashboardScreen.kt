@@ -1423,8 +1423,11 @@ fun TeacherAlertsTabView(teacher: Teacher) {
 
     val publishedNotifications = UniversityRepository.sampleNotifications
 
-    val teacherNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), teacher.userID) {
+    val teacherNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), teacher.userID, UniversityRepository.userDeletedNotificationsMap[teacher.userID]?.size) {
         publishedNotifications.filter {
+            if (UniversityRepository.isNotificationDeletedForUser(teacher.userID, it.notificationID)) {
+                return@filter false
+            }
             val isTargeted = it.recipientID == "ALL" ||
                     it.recipientID == "ALL_TEACHERS" ||
                     it.recipientID == teacher.userID ||
@@ -1556,8 +1559,7 @@ fun TeacherAlertsTabView(teacher: Teacher) {
                         )
                         IconButton(
                             onClick = {
-                                UniversityRepository.sampleNotifications.remove(notification)
-                                UniversityRepository.savePersistedData(context)
+                                UniversityRepository.deleteNotificationForUser(teacher.userID, notification.notificationID, context)
                             }
                         ) {
                             Icon(

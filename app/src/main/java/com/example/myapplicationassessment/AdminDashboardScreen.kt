@@ -894,8 +894,11 @@ fun AdminAlertsTabView(admin: Administrator) {
 
     val publishedNotifications = UniversityRepository.sampleNotifications
 
-    val adminNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), admin.fullName) {
+    val adminNotifications = remember(publishedNotifications.size, publishedNotifications.toList(), admin.fullName, UniversityRepository.userDeletedNotificationsMap[admin.userID]?.size) {
         publishedNotifications.filter { notification ->
+            if (UniversityRepository.isNotificationDeletedForUser(admin.userID, notification.notificationID)) {
+                return@filter false
+            }
             !notification.message.contains("by ${admin.fullName}")
         }
     }
@@ -988,8 +991,7 @@ fun AdminAlertsTabView(admin: Administrator) {
                         )
                         IconButton(
                             onClick = {
-                                UniversityRepository.sampleNotifications.remove(notification)
-                                UniversityRepository.savePersistedData(context)
+                                UniversityRepository.deleteNotificationForUser(admin.userID, notification.notificationID, context)
                             }
                         ) {
                             Icon(

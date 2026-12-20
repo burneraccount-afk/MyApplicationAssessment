@@ -626,9 +626,12 @@ fun AlertsTabView(
     isNotificationsEnabled: Boolean,
     notifications: List<Notification>
 ) {
-    val studentNotifications = remember(notifications.size, notifications.toList(), student.userID, student.courseCode) {
+    val studentNotifications = remember(notifications.size, notifications.toList(), student.userID, student.courseCode, UniversityRepository.userDeletedNotificationsMap[student.userID]?.size) {
         val course = student.courseCode.lowercase()
         notifications.filter { notification ->
+            if (UniversityRepository.isNotificationDeletedForUser(student.userID, notification.notificationID)) {
+                return@filter false
+            }
             val recipient = notification.recipientID
             when {
                 recipient == "ALL" || recipient == "ALL_STUDENTS" || recipient == student.userID -> true
@@ -713,8 +716,7 @@ fun AlertsTabView(
                                 )
                                 IconButton(
                                     onClick = {
-                                        UniversityRepository.sampleNotifications.remove(notification)
-                                        UniversityRepository.savePersistedData(context)
+                                        UniversityRepository.deleteNotificationForUser(student.userID, notification.notificationID, context)
                                     }
                                 ) {
                                     Icon(
