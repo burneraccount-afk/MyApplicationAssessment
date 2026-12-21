@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.example.myapplicationassessment.model.*
+import com.example.myapplicationassessment.network.MongoNetworkModule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -613,6 +617,8 @@ object UniversityRepository {
             loadedTeachers.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
             loadedAdministrators.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
         }
+
+        syncWithMongoDbCluster(context)
     }
 
     fun registerNewUser(user: User) {
@@ -702,8 +708,25 @@ object UniversityRepository {
                 .putString(KEY_DELETED_USERS, deletedJson)
                 .putString(KEY_USER_DELETED_NOTIFS, userDeletedNotifsJson)
                 .apply()
+
+            syncWithMongoDbCluster(context)
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    fun syncWithMongoDbCluster(context: Context) {
+        if (!MongoNetworkModule.isNetworkAvailable(context)) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val api = MongoNetworkModule.apiService
+                api.saveSessions(sampleSessions.toList())
+                api.saveMeetings(sampleMeetings.toList())
+                api.saveNotifications(sampleNotifications.toList())
+                api.saveDeployments(sampleDeployments.toList())
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 }
