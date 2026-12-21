@@ -332,15 +332,6 @@ object UniversityRepository {
         )
     )
 
-    val sampleDeadlines = listOf(
-        AssessmentDeadline(
-            deadlineID = "D1",
-            moduleCode = "COMP5002",
-            title = "Software Engineering Report",
-            dueDateTime = "Today @ 11:59 PM"
-        )
-    )
-
     val sampleAttendanceRecords = listOf(
         AttendanceRecord("A1", "s0123456", "S1", "COMP5001", "2026-12-01", true),
         AttendanceRecord("A2", "s0123456", "S2", "COMP5002", "2026-12-02", true),

@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplicationassessment.repository.UniversityRepository
 
 private val DarkNavyBlue = Color(0xFF102A45)
-private val CopperOrange = Color(0xFFB85C24)
 
 @Composable
 fun ActivateAccountScreen(

@@ -9,34 +9,12 @@ class LoginViewModel : ViewModel() {
     private val _uiState = mutableStateOf(LoginUiState())
     val uiState: State<LoginUiState> = _uiState
 
-    fun fillStudentDemo() {
-        _uiState.value = _uiState.value.copy(
-            username = "s0123456",
-            password = "password123",
-            usernameError = null,
-            errorMessage = null
-        )
-    }
-
-    fun fillTeacherDemo() {
-        _uiState.value = _uiState.value.copy(
-            username = "staff@staffs.ac.uk",
-            password = "password123",
-            usernameError = null,
-            errorMessage = null
-        )
-    }
-
     fun onUsernameChange(newValue: String) {
         _uiState.value = _uiState.value.copy(
             username = newValue,
             usernameError = null,
             errorMessage = null
         )
-    }
-
-    fun onEmailChange(newValue: String) {
-        onUsernameChange(newValue)
     }
 
     fun onPasswordChange(newValue: String) {

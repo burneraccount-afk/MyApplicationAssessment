@@ -19,7 +19,7 @@ data class Notification(
     fun getFormattedTime(): String {
         val diffMillis = System.currentTimeMillis() - timestampMillis
         val twoMinutesMillis = 2 * 60 * 1000L
-        return if (diffMillis >= 0 && diffMillis < twoMinutesMillis) {
+        return if (diffMillis in 0 until twoMinutesMillis) {
             "Just now"
         } else {
             if (createdAt.equals("Just now", ignoreCase = true) || createdAt.isBlank()) {
