@@ -618,18 +618,36 @@ object UniversityRepository {
             loadedAdministrators.removeAll { deletedUserIds.contains(it.userID.lowercase()) }
         }
 
+        fetchFromMongoDbCluster(context)
         syncWithMongoDbCluster(context)
     }
 
-    fun registerNewUser(user: User) {
+    fun registerNewUser(user: User, context: Context? = null) {
         when (user) {
             is Student -> if (!loadedStudents.any { it.userID.equals(user.userID, ignoreCase = true) }) loadedStudents.add(0, user)
             is Teacher -> if (!loadedTeachers.any { it.userID.equals(user.userID, ignoreCase = true) }) loadedTeachers.add(0, user)
             is Administrator -> if (!loadedAdministrators.any { it.userID.equals(user.userID, ignoreCase = true) }) loadedAdministrators.add(0, user)
         }
+
+        context?.let { ctx ->
+            if (MongoNetworkModule.isNetworkAvailable(ctx)) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val api = MongoNetworkModule.apiService
+                        when (user) {
+                            is Student -> api.registerStudent(StudentDto.fromDomain(user))
+                            is Teacher -> api.registerTeacher(TeacherDto.fromDomain(user))
+                            is Administrator -> api.registerAdministrator(AdministratorDto.fromDomain(user))
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+        }
     }
 
-    fun removeUser(userIDInput: String) {
+    fun removeUser(userIDInput: String, context: Context? = null) {
         val query = userIDInput.trim().lowercase()
         if (query.isNotEmpty()) {
             deletedUserIds.add(query)
@@ -637,6 +655,18 @@ object UniversityRepository {
         loadedStudents.removeAll { it.userID.lowercase() == query }
         loadedTeachers.removeAll { it.userID.lowercase() == query }
         loadedAdministrators.removeAll { it.userID.lowercase() == query }
+
+        context?.let { ctx ->
+            if (MongoNetworkModule.isNetworkAvailable(ctx)) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        MongoNetworkModule.apiService.deleteUser(userIDInput)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+        }
     }
 
     fun findUserByIdOrEmail(queryInput: String): User? {
@@ -652,6 +682,16 @@ object UniversityRepository {
         val targetUser = findUserByIdOrEmail(userIDInput) ?: return false
         targetUser.passwordHash = newPassword
         savePersistedData(context)
+
+        if (MongoNetworkModule.isNetworkAvailable(context)) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    MongoNetworkModule.apiService.updateUserPassword(userIDInput, mapOf("passwordHash" to newPassword))
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
         return true
     }
 
@@ -715,6 +755,80 @@ object UniversityRepository {
         }
     }
 
+    fun fetchFromMongoDbCluster(context: Context) {
+        if (!MongoNetworkModule.isNetworkAvailable(context)) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val api = MongoNetworkModule.apiService
+
+                MongoNetworkModule.safeApiCall { api.fetchStudents() }?.let { remoteStudents ->
+                    remoteStudents.forEach { dto ->
+                        if (!loadedStudents.any { it.userID.equals(dto.userID, ignoreCase = true) }) {
+                            loadedStudents.add(0, dto.toDomain())
+                        }
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchTeachers() }?.let { remoteTeachers ->
+                    remoteTeachers.forEach { dto ->
+                        if (!loadedTeachers.any { it.userID.equals(dto.userID, ignoreCase = true) }) {
+                            loadedTeachers.add(0, dto.toDomain())
+                        }
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchAdministrators() }?.let { remoteAdmins ->
+                    remoteAdmins.forEach { dto ->
+                        if (!loadedAdministrators.any { it.userID.equals(dto.userID, ignoreCase = true) }) {
+                            loadedAdministrators.add(0, dto.toDomain())
+                        }
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchSessions() }?.let { remoteSessions ->
+                    if (remoteSessions.isNotEmpty()) {
+                        sampleSessions.clear()
+                        sampleSessions.addAll(remoteSessions)
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchMeetings() }?.let { remoteMeetings ->
+                    if (remoteMeetings.isNotEmpty()) {
+                        sampleMeetings.clear()
+                        sampleMeetings.addAll(remoteMeetings)
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchNotifications() }?.let { remoteNotifications ->
+                    if (remoteNotifications.isNotEmpty()) {
+                        sampleNotifications.clear()
+                        sampleNotifications.addAll(remoteNotifications)
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchDeployments() }?.let { remoteDeployments ->
+                    if (remoteDeployments.isNotEmpty()) {
+                        sampleDeployments.clear()
+                        sampleDeployments.addAll(remoteDeployments)
+                    }
+                }
+
+                MongoNetworkModule.safeApiCall { api.fetchUserDeletedNotifications() }?.let { remoteMap ->
+                    if (remoteMap.isNotEmpty()) {
+                        userDeletedNotificationsMap.clear()
+                        remoteMap.forEach { (uid, list) ->
+                            val notifList = mutableStateListOf<String>()
+                            notifList.addAll(list)
+                            userDeletedNotificationsMap[uid] = notifList
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
     fun syncWithMongoDbCluster(context: Context) {
         if (!MongoNetworkModule.isNetworkAvailable(context)) return
         CoroutineScope(Dispatchers.IO).launch {
@@ -724,6 +838,7 @@ object UniversityRepository {
                 api.saveMeetings(sampleMeetings.toList())
                 api.saveNotifications(sampleNotifications.toList())
                 api.saveDeployments(sampleDeployments.toList())
+                api.saveUserDeletedNotifications(userDeletedNotificationsMap.mapValues { it.value.toList() })
             } catch (e: Exception) {
                 e.printStackTrace()
             }

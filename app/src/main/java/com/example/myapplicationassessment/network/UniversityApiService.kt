@@ -15,6 +15,15 @@ interface UniversityApiService {
     @GET("v1/users/administrators")
     suspend fun fetchAdministrators(): Response<List<AdministratorDto>>
 
+    @POST("v1/users/register/student")
+    suspend fun registerStudent(@Body user: StudentDto): Response<StudentDto>
+
+    @POST("v1/users/register/teacher")
+    suspend fun registerTeacher(@Body user: TeacherDto): Response<TeacherDto>
+
+    @POST("v1/users/register/admin")
+    suspend fun registerAdministrator(@Body user: AdministratorDto): Response<AdministratorDto>
+
     @POST("v1/users/register")
     suspend fun registerUser(@Body user: StudentDto): Response<StudentDto>
 
@@ -23,6 +32,12 @@ interface UniversityApiService {
 
     @POST("v1/users/{userId}/password")
     suspend fun updateUserPassword(@Path("userId") userId: String, @Body passwordMap: Map<String, String>): Response<Unit>
+
+    @GET("v1/notifications/deleted-map")
+    suspend fun fetchUserDeletedNotifications(): Response<Map<String, List<String>>>
+
+    @POST("v1/notifications/deleted-map")
+    suspend fun saveUserDeletedNotifications(@Body deletedMap: Map<String, List<String>>): Response<Unit>
 
     @GET("v1/sessions")
     suspend fun fetchSessions(): Response<List<TutorialLecture>>

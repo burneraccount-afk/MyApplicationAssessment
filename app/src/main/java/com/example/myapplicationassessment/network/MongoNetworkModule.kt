@@ -44,4 +44,18 @@ object MongoNetworkModule {
         val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
+
+    suspend fun <T> safeApiCall(call: suspend () -> retrofit2.Response<T>): T? {
+        return try {
+            val response = call()
+            if (response.isSuccessful) {
+                response.body()
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
 }
