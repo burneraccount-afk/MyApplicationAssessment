@@ -1,5 +1,6 @@
 package com.example.myapplicationassessment.model
 
+import android.content.Context
 import com.example.myapplicationassessment.repository.UniversityRepository
 
 class Administrator(
@@ -19,12 +20,12 @@ class Administrator(
     darkModeEnabled = darkModeEnabled,
     notificationsEnabled = notificationsEnabled
 ) {
-    fun addUser(user: User) {
-        UniversityRepository.registerNewUser(user)
+    fun addUser(user: User, context: Context? = null) {
+        UniversityRepository.registerNewUser(user, context)
     }
 
-    fun removeInactiveUser(userID: String) {
-        UniversityRepository.removeUser(userID)
+    fun removeInactiveUser(userID: String, context: Context? = null) {
+        UniversityRepository.removeUser(userID, context)
     }
 
     fun viewUserActivityLogs(dept: String, cohort: String, dateRange: String): List<String> {

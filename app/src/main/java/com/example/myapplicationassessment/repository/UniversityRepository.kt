@@ -839,6 +839,10 @@ object UniversityRepository {
                 api.saveNotifications(sampleNotifications.toList())
                 api.saveDeployments(sampleDeployments.toList())
                 api.saveUserDeletedNotifications(userDeletedNotificationsMap.mapValues { it.value.toList() })
+
+                loadedStudents.forEach { api.registerStudent(StudentDto.fromDomain(it)) }
+                loadedTeachers.forEach { api.registerTeacher(TeacherDto.fromDomain(it)) }
+                loadedAdministrators.forEach { api.registerAdministrator(AdministratorDto.fromDomain(it)) }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

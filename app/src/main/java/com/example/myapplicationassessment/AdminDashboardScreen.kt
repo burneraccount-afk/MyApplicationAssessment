@@ -595,7 +595,7 @@ fun AdminUsersTabView(admin: Administrator) {
                         )
                     }
 
-                    admin.addUser(newUser)
+                    admin.addUser(newUser, context)
                     allUsers.add(0, newUser)
                     UniversityRepository.savePersistedData(context)
 
@@ -651,7 +651,7 @@ fun AdminUsersTabView(admin: Administrator) {
                     if (user.role != "ADMINISTRATOR") {
                         IconButton(
                             onClick = {
-                                admin.removeInactiveUser(user.userID)
+                                admin.removeInactiveUser(user.userID, context)
                                 allUsers.remove(user)
                                 UniversityRepository.savePersistedData(context)
                             }
