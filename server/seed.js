@@ -5,17 +5,17 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/univer
 
 const studentSchema = new mongoose.Schema({
     userID: String, fullName: String, email: String, passwordHash: String,
-    courseCode: String, overallAttendanceRate: Number, darkModeEnabled: Boolean, notificationsEnabled: Boolean
+    courseCode: String, overallAttendanceRate: Number, darkModeEnabled: Boolean, notificationsEnabled: Boolean, isActivated: Boolean
 });
 
 const teacherSchema = new mongoose.Schema({
     userID: String, fullName: String, email: String, passwordHash: String,
-    department: String, assignedModules: [String], darkModeEnabled: Boolean, notificationsEnabled: Boolean
+    department: String, assignedModules: [String], darkModeEnabled: Boolean, notificationsEnabled: Boolean, isActivated: Boolean
 });
 
 const adminSchema = new mongoose.Schema({
     userID: String, fullName: String, email: String, passwordHash: String,
-    adminLevel: String, darkModeEnabled: Boolean, notificationsEnabled: Boolean
+    adminLevel: String, darkModeEnabled: Boolean, notificationsEnabled: Boolean, isActivated: Boolean
 });
 
 const sessionSchema = new mongoose.Schema({

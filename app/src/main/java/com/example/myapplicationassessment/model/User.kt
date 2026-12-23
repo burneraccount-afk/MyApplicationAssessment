@@ -13,8 +13,15 @@ open class User(
     fun signIn(username: String, password: String): Boolean {
         val query = username.trim().lowercase()
         val usernameMatch = (query.equals(email, ignoreCase = true) || query.equals(userID, ignoreCase = true))
-        val passwordMatch = password == passwordHash || (password == "hash123" && !isActivated)
-        return usernameMatch && passwordMatch
+        if (!usernameMatch) return false
+
+        // Unactivated users without an assigned password hash cannot sign in directly
+        if (passwordHash.isBlank() || passwordHash == "UNACTIVATED") {
+            return false
+        }
+
+        val passwordMatch = (password == passwordHash) || (!isActivated && password == "hash123")
+        return passwordMatch
     }
 
     fun signOut() {

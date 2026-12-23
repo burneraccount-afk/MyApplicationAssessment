@@ -574,25 +574,25 @@ fun AdminUsersTabView(admin: Administrator) {
                             userID = generatedUserId,
                             fullName = newFullNameText,
                             email = generatedEmail,
-                            passwordHash = "hash123",
+                            passwordHash = "",
                             department = "Computing & Digital Technologies",
                             assignedModules = listOf(selectedModuleOrCourse)
-                        )
+                        ).apply { isActivated = false }
                         "ADMINISTRATOR" -> Administrator(
                             userID = generatedUserId,
                             fullName = newFullNameText,
                             email = generatedEmail,
-                            passwordHash = "hash123",
+                            passwordHash = "",
                             adminLevel = "StandardAdmin"
-                        )
+                        ).apply { isActivated = false }
                         else -> Student(
                             userID = generatedUserId,
                             fullName = newFullNameText,
                             email = generatedEmail,
-                            passwordHash = "hash123",
+                            passwordHash = "",
                             courseCode = selectedModuleOrCourse,
                             overallAttendanceRate = 100.0f
-                        )
+                        ).apply { isActivated = false }
                     }
 
                     admin.addUser(newUser, context)

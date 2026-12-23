@@ -16,32 +16,35 @@ const studentSchema = new mongoose.Schema({
     userID: { type: String, required: true, unique: true },
     fullName: { type: String, required: true },
     email: { type: String, required: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, default: "" },
     courseCode: { type: String, required: true },
     overallAttendanceRate: { type: Number, default: 100.0 },
     darkModeEnabled: { type: Boolean, default: false },
-    notificationsEnabled: { type: Boolean, default: true }
+    notificationsEnabled: { type: Boolean, default: true },
+    isActivated: { type: Boolean, default: false }
 }, { timestamps: true });
 
 const teacherSchema = new mongoose.Schema({
     userID: { type: String, required: true, unique: true },
     fullName: { type: String, required: true },
     email: { type: String, required: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, default: "" },
     department: { type: String, required: true },
     assignedModules: [{ type: String }],
     darkModeEnabled: { type: Boolean, default: false },
-    notificationsEnabled: { type: Boolean, default: true }
+    notificationsEnabled: { type: Boolean, default: true },
+    isActivated: { type: Boolean, default: false }
 }, { timestamps: true });
 
 const adminSchema = new mongoose.Schema({
     userID: { type: String, required: true, unique: true },
     fullName: { type: String, required: true },
     email: { type: String, required: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, default: "" },
     adminLevel: { type: String, default: "SuperAdmin" },
     darkModeEnabled: { type: Boolean, default: false },
-    notificationsEnabled: { type: Boolean, default: true }
+    notificationsEnabled: { type: Boolean, default: true },
+    isActivated: { type: Boolean, default: false }
 }, { timestamps: true });
 
 const sessionSchema = new mongoose.Schema({

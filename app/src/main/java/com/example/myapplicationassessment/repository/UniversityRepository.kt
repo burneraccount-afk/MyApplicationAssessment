@@ -834,15 +834,22 @@ object UniversityRepository {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val api = MongoNetworkModule.apiService
-                api.saveSessions(sampleSessions.toList())
-                api.saveMeetings(sampleMeetings.toList())
-                api.saveNotifications(sampleNotifications.toList())
-                api.saveDeployments(sampleDeployments.toList())
-                api.saveUserDeletedNotifications(userDeletedNotificationsMap.mapValues { it.value.toList() })
 
-                loadedStudents.forEach { api.registerStudent(StudentDto.fromDomain(it)) }
-                loadedTeachers.forEach { api.registerTeacher(TeacherDto.fromDomain(it)) }
-                loadedAdministrators.forEach { api.registerAdministrator(AdministratorDto.fromDomain(it)) }
+                MongoNetworkModule.safeApiCall { api.saveSessions(sampleSessions.toList()) }
+                MongoNetworkModule.safeApiCall { api.saveMeetings(sampleMeetings.toList()) }
+                MongoNetworkModule.safeApiCall { api.saveNotifications(sampleNotifications.toList()) }
+                MongoNetworkModule.safeApiCall { api.saveDeployments(sampleDeployments.toList()) }
+                MongoNetworkModule.safeApiCall { api.saveUserDeletedNotifications(userDeletedNotificationsMap.mapValues { it.value.toList() }) }
+
+                loadedStudents.forEach { student ->
+                    MongoNetworkModule.safeApiCall { api.registerStudent(StudentDto.fromDomain(student)) }
+                }
+                loadedTeachers.forEach { teacher ->
+                    MongoNetworkModule.safeApiCall { api.registerTeacher(TeacherDto.fromDomain(teacher)) }
+                }
+                loadedAdministrators.forEach { admin ->
+                    MongoNetworkModule.safeApiCall { api.registerAdministrator(AdministratorDto.fromDomain(admin)) }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

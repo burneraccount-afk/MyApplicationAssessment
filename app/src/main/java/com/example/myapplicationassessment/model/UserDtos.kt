@@ -11,7 +11,8 @@ data class TeacherDto(
     val department: String,
     val assignedModules: List<String>,
     val darkModeEnabled: Boolean = false,
-    val notificationsEnabled: Boolean = true
+    val notificationsEnabled: Boolean = true,
+    val isActivated: Boolean = false
 ) {
     fun toDomain(): Teacher {
         return Teacher(
@@ -23,7 +24,7 @@ data class TeacherDto(
             notificationsEnabled = notificationsEnabled,
             department = department,
             assignedModules = assignedModules
-        )
+        ).apply { isActivated = this@TeacherDto.isActivated }
     }
 
     companion object {
@@ -36,7 +37,8 @@ data class TeacherDto(
                 department = teacher.department,
                 assignedModules = teacher.assignedModules,
                 darkModeEnabled = teacher.darkModeEnabled,
-                notificationsEnabled = teacher.notificationsEnabled
+                notificationsEnabled = teacher.notificationsEnabled,
+                isActivated = teacher.isActivated
             )
         }
     }
@@ -51,7 +53,8 @@ data class StudentDto(
     val courseCode: String,
     val overallAttendanceRate: Float,
     val darkModeEnabled: Boolean = false,
-    val notificationsEnabled: Boolean = true
+    val notificationsEnabled: Boolean = true,
+    val isActivated: Boolean = false
 ) {
     fun toDomain(): Student {
         return Student(
@@ -63,7 +66,7 @@ data class StudentDto(
             notificationsEnabled = notificationsEnabled,
             courseCode = courseCode,
             overallAttendanceRate = overallAttendanceRate
-        )
+        ).apply { isActivated = this@StudentDto.isActivated }
     }
 
     companion object {
@@ -76,7 +79,8 @@ data class StudentDto(
                 courseCode = student.courseCode,
                 overallAttendanceRate = student.overallAttendanceRate,
                 darkModeEnabled = student.darkModeEnabled,
-                notificationsEnabled = student.notificationsEnabled
+                notificationsEnabled = student.notificationsEnabled,
+                isActivated = student.isActivated
             )
         }
     }
@@ -90,7 +94,8 @@ data class AdministratorDto(
     val passwordHash: String,
     val adminLevel: String,
     val darkModeEnabled: Boolean = false,
-    val notificationsEnabled: Boolean = true
+    val notificationsEnabled: Boolean = true,
+    val isActivated: Boolean = false
 ) {
     fun toDomain(): Administrator {
         return Administrator(
@@ -101,7 +106,7 @@ data class AdministratorDto(
             darkModeEnabled = darkModeEnabled,
             notificationsEnabled = notificationsEnabled,
             adminLevel = adminLevel
-        )
+        ).apply { isActivated = this@AdministratorDto.isActivated }
     }
 
     companion object {
@@ -113,7 +118,8 @@ data class AdministratorDto(
                 passwordHash = admin.passwordHash,
                 adminLevel = admin.adminLevel,
                 darkModeEnabled = admin.darkModeEnabled,
-                notificationsEnabled = admin.notificationsEnabled
+                notificationsEnabled = admin.notificationsEnabled,
+                isActivated = admin.isActivated
             )
         }
     }

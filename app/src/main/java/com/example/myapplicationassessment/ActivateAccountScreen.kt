@@ -230,7 +230,7 @@ fun ActivateAccountScreen(
                         val targetUser = UniversityRepository.findUserByIdOrEmail(query)
                         if (targetUser == null) {
                             errorMessage = "Account '$query' not found. Please verify your User ID or contact the administrator."
-                        } else if (targetUser.isActivated || targetUser.passwordHash != "hash123") {
+                        } else if (targetUser.isActivated && targetUser.passwordHash.isNotBlank() && targetUser.passwordHash != "hash123") {
                             errorMessage = "This account has already been activated. Please use 'Forgot Password?' on the sign-in screen to change your password."
                         } else if (newPasswordInput.length < 6) {
                             errorMessage = "Password must be at least 6 characters long."
@@ -239,7 +239,9 @@ fun ActivateAccountScreen(
                         } else {
                             errorMessage = null
                             targetUser.isActivated = true
+                            targetUser.passwordHash = newPasswordInput
                             UniversityRepository.updateUserPassword(targetUser.userID, newPasswordInput, context)
+                            UniversityRepository.savePersistedData(context)
                             successMessage = "Account activated successfully for ${targetUser.fullName} (${targetUser.userID})! You can now sign in with your new password."
                         }
                     }

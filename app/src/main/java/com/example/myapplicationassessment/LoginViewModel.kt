@@ -42,6 +42,14 @@ class LoginViewModel : ViewModel() {
             return
         }
 
+        val targetUser = UniversityRepository.findUserByIdOrEmail(username)
+        if (targetUser != null && (!targetUser.isActivated && targetUser.passwordHash.isBlank())) {
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Account '${targetUser.userID}' is not activated yet. Please click 'Activate Account' below to set your password."
+            )
+            return
+        }
+
         val authenticatedUser = UniversityRepository.authenticateUser(username, password)
         if (authenticatedUser != null) {
             onSuccess(authenticatedUser.role)
