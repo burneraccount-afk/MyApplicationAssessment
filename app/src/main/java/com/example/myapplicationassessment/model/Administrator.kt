@@ -36,7 +36,7 @@ class Administrator(
         // Log unauthorized attempt
     }
 
-    fun deploySystemUpdate(version: String) {
-        // Deploy system update
+    fun deploySystemUpdate(version: String, context: Context? = null) {
+        UniversityRepository.deploySystemUpdate(version, fullName, context)
     }
 }

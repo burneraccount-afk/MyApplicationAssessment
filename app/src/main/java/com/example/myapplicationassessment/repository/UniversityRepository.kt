@@ -460,6 +460,32 @@ object UniversityRepository {
         "v2.1.0 Security Patch Applied"
     )
 
+    fun deploySystemUpdate(version: String, adminName: String, context: Context? = null) {
+        val deploymentLog = "$version Deployed Successfully by $adminName"
+        if (!sampleDeployments.contains(deploymentLog)) {
+            sampleDeployments.add(0, deploymentLog)
+        }
+
+        val nowMillis = System.currentTimeMillis()
+        val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
+        val formattedDateStr = sdf.format(java.util.Date(nowMillis))
+
+        val deployNotice = Notification(
+            notificationID = "N_$nowMillis",
+            recipientID = "ALL",
+            message = "SYSTEM UPDATE: Release Version $version deployed successfully (by $adminName).",
+            category = "ANNOUNCEMENT",
+            createdAt = formattedDateStr,
+            timestampMillis = nowMillis,
+            isRead = false,
+            isUrgentUnder24h = true
+        )
+
+        sampleNotifications.add(0, deployNotice)
+
+        context?.let { savePersistedData(it) }
+    }
+
     fun initPersistence(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 

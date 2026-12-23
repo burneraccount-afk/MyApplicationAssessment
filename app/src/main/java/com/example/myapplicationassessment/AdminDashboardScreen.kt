@@ -818,28 +818,8 @@ fun AdminDeploymentsTabView(admin: Administrator) {
         Button(
             onClick = {
                 if (versionText.isNotBlank()) {
-                    admin.deploySystemUpdate(versionText)
-                    deploymentHistory.add(0, "$versionText Deployed Successfully by ${admin.fullName}")
-
-                    // Dispatch system deployment alert to all users
-                    val nowMillis = System.currentTimeMillis()
-                    val sdf = java.text.SimpleDateFormat("MMM d, yyyy @ h:mm a", java.util.Locale.getDefault())
-                    val formattedDateStr = sdf.format(java.util.Date(nowMillis))
-
-                    val deployNotice = Notification(
-                        notificationID = "N_$nowMillis",
-                        recipientID = "ALL",
-                        message = "SYSTEM UPDATE: Release Version $versionText deployed successfully (by ${admin.fullName}).",
-                        category = "ANNOUNCEMENT",
-                        createdAt = formattedDateStr,
-                        timestampMillis = nowMillis,
-                        isRead = false,
-                        isUrgentUnder24h = true
-                    )
-                    UniversityRepository.sampleNotifications.add(0, deployNotice)
-                    UniversityRepository.savePersistedData(context)
-
-                    deployStatusMessage = "System Update $versionText deployed successfully across all client nodes."
+                    admin.deploySystemUpdate(versionText, context)
+                    deployStatusMessage = "System Update $versionText deployed successfully across all client nodes and synced to MongoDB database."
                 }
             },
             enabled = versionText.isNotBlank(),
