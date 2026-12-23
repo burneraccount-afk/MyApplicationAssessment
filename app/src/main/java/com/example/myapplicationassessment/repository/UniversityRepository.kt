@@ -849,6 +849,9 @@ object UniversityRepository {
                         }
                     }
                 }
+
+                // Persist fresh MongoDB sessions and notifications to local disk cache (SharedPreferences)
+                savePersistedData(context)
             } catch (e: Exception) {
                 e.printStackTrace()
             }

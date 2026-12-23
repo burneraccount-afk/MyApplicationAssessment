@@ -45,6 +45,10 @@ fun StudentDashboardScreen(
     val sessionsList = UniversityRepository.sampleSessions
     val meetingsList = UniversityRepository.sampleMeetings
 
+    LaunchedEffect(Unit) {
+        UniversityRepository.fetchFromMongoDbCluster(context)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
